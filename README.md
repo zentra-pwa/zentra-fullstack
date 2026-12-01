@@ -1,15 +1,19 @@
-Luego de clonar...
+BACKEND
+
 cd backend
+
 npm install
 
-FRONT
+FRONTEND
+
 cd frontend
+
 npm install
+
 
 Para ejecutar...
-cd backend
+
+
 npm run dev
 
-cd frontend
-npm run dev
 
