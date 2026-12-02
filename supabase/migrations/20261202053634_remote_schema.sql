@@ -967,11 +967,6 @@ CREATE TRIGGER trg_sin_autodecision_sol
   FOR EACH ROW
   EXECUTE FUNCTION public.fn_sin_autodecision();
 
-CREATE EVENT TRIGGER "ensure_rls"
-  ON ddl_command_end
-  WHEN TAG IN ('CREATE TABLE', 'CREATE TABLE AS', 'SELECT INTO')
-  EXECUTE FUNCTION "public"."rls_auto_enable"();
-
 GRANT EXECUTE ON FUNCTION "public"."fn_sin_autodecision"() TO PUBLIC, "anon", "authenticated";
 
 REVOKE ALL ON FUNCTION "public"."fn_sin_autodecision"() FROM "postgres";
