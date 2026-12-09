@@ -158,8 +158,41 @@ WHERE id = (
 
 DO $$
 DECLARE
+  test_employee_id integer;
+  inactivity_session_id uuid;
+  absolute_session_id uuid;
+BEGIN
+  SELECT empleado_id
+  INTO test_employee_id
+  FROM public.usuario
+  ORDER BY empleado_id
+  LIMIT 1;
+
+  INSERT INTO public.sesion (empleado_id)
+  VALUES (test_employee_id)
+  RETURNING id INTO inactivity_session_id;
+
+  UPDATE public.sesion
+  SET revocada_en = now(),
+      motivo_revocacion = 'inactivity_timeout'
+  WHERE id = inactivity_session_id;
+
+  INSERT INTO public.sesion (empleado_id)
+  VALUES (test_employee_id)
+  RETURNING id INTO absolute_session_id;
+
+  UPDATE public.sesion
+  SET revocada_en = now(),
+      motivo_revocacion = 'absolute_timeout'
+  WHERE id = absolute_session_id;
+END
+$$;
+
+DO $$
+DECLARE
   created_at timestamp with time zone;
   absolute_expiry timestamp with time zone;
+  invalid_reason_session_id uuid;
 BEGIN
   SELECT creada_en, expira_absoluta_en
   INTO created_at, absolute_expiry
@@ -219,6 +252,23 @@ BEGIN
   EXCEPTION WHEN SQLSTATE '55000' THEN
     NULL;
   END;
+
+  INSERT INTO public.sesion (empleado_id)
+  SELECT empleado_id
+  FROM public.usuario
+  ORDER BY empleado_id
+  LIMIT 1
+  RETURNING id INTO invalid_reason_session_id;
+
+  BEGIN
+    UPDATE public.sesion
+    SET revocada_en = now(),
+        motivo_revocacion = 'invalid_reason'
+    WHERE id = invalid_reason_session_id;
+    RAISE EXCEPTION 'session accepted an unsupported revocation reason';
+  EXCEPTION WHEN check_violation THEN
+    NULL;
+  END;
 END
 $$;
 
@@ -229,6 +279,16 @@ WHERE id = (
 );
 
 RESET ROLE;
+
+SELECT extensions.ok(
+  (SELECT count(*) = 1
+   FROM public.sesion
+   WHERE motivo_revocacion = 'inactivity_timeout')
+  AND (SELECT count(*) = 1
+       FROM public.sesion
+       WHERE motivo_revocacion = 'absolute_timeout'),
+  'zentra_app can persist both session timeout revocation reasons'
+);
 
 SELECT extensions.ok(
   NOT EXISTS (

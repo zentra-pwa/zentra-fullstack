@@ -88,6 +88,10 @@ of the runtime grants.
 the role-specific inactivity limit using the current account role: 30 minutes
 for RR. HH. and eight hours for employees/supervisors. Role changes must revoke
 the employee's sessions so authorization cannot rely on stale role claims.
+When a request detects an inactivity or absolute timeout, Express can persist
+the revocation with `inactivity_timeout` or `absolute_timeout`; the recorded
+revocation time should be the effective expiry time so the 30-day retention
+period is measured from when the session became invalid.
 
 `sesion_refresh_token` stores one SHA-256 hash per issued opaque refresh token,
 never the raw token. A partial unique index allows only one unrotated token per
