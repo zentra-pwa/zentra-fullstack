@@ -19,6 +19,7 @@ before(async () => {
 })
 
 after(async () => {
+  if (!it_db) return
   await cleanupEmployees(it_db.admin)
   await it_db.close()
 })

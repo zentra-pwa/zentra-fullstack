@@ -9,12 +9,40 @@ const ADMIN_URL =
   'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
 const APP_PASSWORD = 'integration-only-zentra-app'
 
-function assertLocal(url: string): URL {
-  const parsed = new URL(url)
-  if (!['localhost', '127.0.0.1', '[::1]'].includes(parsed.hostname)) {
-    throw new Error('Integration tests only run against a local database.')
+const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]']
+
+function assertLocal(name: string, url: string): URL {
+  let parsed: URL
+  try {
+    parsed = new URL(url)
+  } catch {
+    throw new Error(`${name} is not a valid URL. Integration tests aborted before touching any database.`)
+  }
+  // pg lets ?host= override the authority, so every possible target must be local.
+  const targets = [
+    parsed.hostname,
+    parsed.searchParams.get('host') ?? '',
+    parsed.searchParams.get('hostaddr') ?? '',
+  ].filter((target) => target !== '')
+  if (targets.length === 0 || !targets.every((target) => LOCAL_HOSTS.includes(target))) {
+    throw new Error(
+      `${name} points to a non-local host. Integration tests create and delete data and only run against the local Supabase stack. Aborted before touching any database.`,
+    )
   }
   return parsed
+}
+
+async function assertSeeded(admin: Kysely<DB>): Promise<void> {
+  const [cargo, jornada] = await Promise.all([
+    admin.selectFrom('cargo').select('id').where('id', '=', 1).executeTakeFirst(),
+    admin.selectFrom('jornada').select('id').where('id', '=', 1).executeTakeFirst(),
+  ])
+  const missing = [!cargo && 'cargo id 1', !jornada && 'jornada id 1'].filter(Boolean)
+  if (missing.length > 0) {
+    throw new Error(
+      `Missing seed data: ${missing.join(', ')}. Check supabase/seed.sql and that db.seed.enabled is true in supabase/config.jsonc (run "supabase db reset").`,
+    )
+  }
 }
 
 function createKysely(url: string): { db: Kysely<DB>; pool: Pool } {
@@ -31,8 +59,17 @@ export interface IntegrationDb {
 }
 
 export async function connectIntegrationDb(): Promise<IntegrationDb> {
-  const adminUrl = assertLocal(ADMIN_URL)
+  // Every configured URL must be local before any connection is opened.
+  if (process.env.DATABASE_URL) assertLocal('DATABASE_URL', process.env.DATABASE_URL)
+  const adminUrl = assertLocal('INTEGRATION_ADMIN_DATABASE_URL', ADMIN_URL)
   const admin = createKysely(adminUrl.toString())
+
+  try {
+    await assertSeeded(admin.db)
+  } catch (error) {
+    await admin.db.destroy()
+    throw error
+  }
 
   // The migrations create zentra_app without a password.
   await admin.pool.query(`ALTER ROLE zentra_app PASSWORD '${APP_PASSWORD}'`)
