@@ -11,6 +11,36 @@ SELECT extensions.ok(
 );
 
 SELECT extensions.ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_attribute
+    WHERE attrelid = 'public.sesion'::regclass
+      AND attname = 'motivo_revocacion'
+      AND atttypid = to_regtype('public.motivo_revocacion_sesion')
+      AND NOT attisdropped
+  )
+  AND COALESCE(
+    (
+      SELECT array_agg(enumlabel::text ORDER BY enumsortorder)
+        = ARRAY[
+          'logout',
+          'refresh_reuse',
+          'password_change',
+          'employee_deactivated',
+          'role_changed',
+          'admin',
+          'inactivity_timeout',
+          'absolute_timeout'
+        ]::text[]
+      FROM pg_catalog.pg_enum
+      WHERE enumtypid = to_regtype('public.motivo_revocacion_sesion')
+    ),
+    false
+  ),
+  'session revocation reason uses the PostgreSQL enum with the supported values'
+);
+
+SELECT extensions.ok(
   (SELECT relrowsecurity
    FROM pg_catalog.pg_class
    WHERE oid = 'public.sesion'::regclass)
@@ -266,6 +296,16 @@ BEGIN
         motivo_revocacion = 'invalid_reason'
     WHERE id = invalid_reason_session_id;
     RAISE EXCEPTION 'session accepted an unsupported revocation reason';
+  EXCEPTION WHEN invalid_text_representation THEN
+    NULL;
+  END;
+
+  BEGIN
+    UPDATE public.sesion
+    SET revocada_en = now(),
+        motivo_revocacion = NULL
+    WHERE id = invalid_reason_session_id;
+    RAISE EXCEPTION 'session accepted a revocation timestamp without a reason';
   EXCEPTION WHEN check_violation THEN
     NULL;
   END;

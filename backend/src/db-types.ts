@@ -63,6 +63,8 @@ export type JsonValue = JsonArray | JsonObject | JsonPrimitive;
 
 export type MotivoBaja = "desahucio" | "despido" | "dimision" | "fallecimiento" | "fin_contrato" | "jubilacion" | "mutuo_acuerdo" | "otro" | "renuncia";
 
+export type MotivoRevocacionSesion = "absolute_timeout" | "admin" | "employee_deactivated" | "inactivity_timeout" | "logout" | "password_change" | "refresh_reuse" | "role_changed";
+
 export type NivelDecision = "rrhh" | "supervisor";
 
 export type Numeric = ColumnType<string, number | string, number | string>;
@@ -84,6 +86,58 @@ export type TipoMarcaje = "entrada" | "salida";
 export type TipoNotificacion = "cuenta_activacion" | "cuenta_restablecimiento" | "hora_extra_aprobada" | "hora_extra_atrasada" | "hora_extra_cancelada" | "hora_extra_pendiente_revision" | "hora_extra_rechazada" | "incidencia_pendiente_revision" | "solicitud_aprobada" | "solicitud_atrasada" | "solicitud_cancelada" | "solicitud_pendiente_revision" | "solicitud_rechazada" | "supervisor_reasignado";
 
 export type TipoSolicitud = "permiso" | "vacaciones";
+
+export interface _RealtimeExtensions {
+  id: string;
+  inserted_at: Timestamp;
+  settings: Json | null;
+  tenant_external_id: string | null;
+  type: string | null;
+  updated_at: Timestamp;
+}
+
+export interface _RealtimeFeatureFlags {
+  bucket_key: string | null;
+  enabled: Generated<boolean>;
+  id: string;
+  inserted_at: Timestamp;
+  name: string;
+  rollout_percentage: Generated<number>;
+  updated_at: Timestamp;
+}
+
+export interface _RealtimeSchemaMigrations {
+  inserted_at: Timestamp | null;
+  version: Int8;
+}
+
+export interface _RealtimeTenants {
+  broadcast_adapter: Generated<string | null>;
+  client_presence_window_ms: number | null;
+  external_id: string | null;
+  feature_flags: Generated<Json>;
+  gcm_migrated_at: Timestamp | null;
+  id: string;
+  inserted_at: Timestamp;
+  jwt_jwks: Json | null;
+  jwt_secret: string | null;
+  max_bytes_per_second: Generated<number>;
+  max_channels_per_client: Generated<number>;
+  max_client_presence_events_per_window: number | null;
+  max_concurrent_users: Generated<number>;
+  max_events_per_second: Generated<number>;
+  max_joins_per_second: Generated<number>;
+  max_payload_size_in_kb: Generated<number | null>;
+  max_presence_events_per_second: Generated<number | null>;
+  migrations_ran: Generated<number | null>;
+  name: string | null;
+  notify_private_alpha: Generated<boolean | null>;
+  postgres_cdc_default: Generated<string | null>;
+  presence_enabled: Generated<boolean>;
+  private_only: Generated<boolean>;
+  suspend: Generated<boolean | null>;
+  updated_at: Timestamp;
+}
 
 export interface AjusteSaldo {
   ajustado_en: Generated<Timestamp>;
@@ -767,6 +821,23 @@ export interface SaldoVacaciones {
   periodo_inicio: Timestamp;
 }
 
+export interface Sesion {
+  creada_en: Generated<Timestamp>;
+  empleado_id: number;
+  expira_absoluta_en: Generated<Timestamp>;
+  id: Generated<string>;
+  motivo_revocacion: MotivoRevocacionSesion | null;
+  revocada_en: Timestamp | null;
+  ultima_actividad_en: Generated<Timestamp>;
+}
+
+export interface SesionRefreshToken {
+  emitido_en: Generated<Timestamp>;
+  rotado_en: Timestamp | null;
+  sesion_id: string;
+  token_hash: Buffer;
+}
+
 export interface Solicitud {
   cancelada_en: Timestamp | null;
   cancelada_por: number | null;
@@ -838,6 +909,30 @@ export interface StorageBucketsVectors {
   created_at: Generated<Timestamp>;
   id: string;
   type: Generated<StorageBuckettype>;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StorageIcebergNamespaces {
+  bucket_name: string;
+  catalog_id: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  metadata: Generated<Json>;
+  name: string;
+  updated_at: Generated<Timestamp>;
+}
+
+export interface StorageIcebergTables {
+  bucket_name: string;
+  catalog_id: string;
+  created_at: Generated<Timestamp>;
+  id: Generated<string>;
+  location: string;
+  name: string;
+  namespace_id: string;
+  remote_table_id: string | null;
+  shard_id: string | null;
+  shard_key: string | null;
   updated_at: Generated<Timestamp>;
 }
 
@@ -915,10 +1010,28 @@ export interface StorageVectorIndexes {
   updated_at: Generated<Timestamp>;
 }
 
+export interface SupabaseFunctionsHooks {
+  created_at: Generated<Timestamp>;
+  hook_name: string;
+  hook_table_id: number;
+  id: Generated<Int8>;
+  request_id: Int8 | null;
+}
+
+export interface SupabaseFunctionsMigrations {
+  inserted_at: Generated<Timestamp>;
+  version: string;
+}
+
 export interface SupabaseMigrationsSchemaMigrations {
   name: string | null;
   statements: string[] | null;
   version: string;
+}
+
+export interface SupabaseMigrationsSeedFiles {
+  hash: string;
+  path: string;
 }
 
 export interface TipoPermiso {
@@ -983,6 +1096,10 @@ export interface VaultSecrets {
 }
 
 export interface DB {
+  "_realtime.extensions": _RealtimeExtensions;
+  "_realtime.feature_flags": _RealtimeFeatureFlags;
+  "_realtime.schema_migrations": _RealtimeSchemaMigrations;
+  "_realtime.tenants": _RealtimeTenants;
   ajuste_saldo: AjusteSaldo;
   asistencia_dia: AsistenciaDia;
   auditoria: Auditoria;
@@ -1034,18 +1151,25 @@ export interface DB {
   "realtime.schema_migrations": RealtimeSchemaMigrations;
   "realtime.subscription": RealtimeSubscription;
   saldo_vacaciones: SaldoVacaciones;
+  sesion: Sesion;
+  sesion_refresh_token: SesionRefreshToken;
   solicitud: Solicitud;
   "storage.bucket_lifecycle_states": StorageBucketLifecycleStates;
   "storage.buckets": StorageBuckets;
   "storage.buckets_analytics": StorageBucketsAnalytics;
   "storage.buckets_vectors": StorageBucketsVectors;
+  "storage.iceberg_namespaces": StorageIcebergNamespaces;
+  "storage.iceberg_tables": StorageIcebergTables;
   "storage.lifecycle_abandoned_artifacts": StorageLifecycleAbandonedArtifacts;
   "storage.migrations": StorageMigrations;
   "storage.objects": StorageObjects;
   "storage.s3_multipart_uploads": StorageS3MultipartUploads;
   "storage.s3_multipart_uploads_parts": StorageS3MultipartUploadsParts;
   "storage.vector_indexes": StorageVectorIndexes;
+  "supabase_functions.hooks": SupabaseFunctionsHooks;
+  "supabase_functions.migrations": SupabaseFunctionsMigrations;
   "supabase_migrations.schema_migrations": SupabaseMigrationsSchemaMigrations;
+  "supabase_migrations.seed_files": SupabaseMigrationsSeedFiles;
   tipo_permiso: TipoPermiso;
   token_cuenta: TokenCuenta;
   ubicacion_trabajo: UbicacionTrabajo;
