@@ -6,6 +6,8 @@
     "dev": "tsx watch src/index.ts",
     "build": "tsc",
     "test": "tsx --test \"src/**/*.test.ts\"",
+    "test:integration": "tsx --test --test-concurrency=1 \"integration/**/*.test.ts\"",
+    "typecheck:integration": "tsc -p tsconfig.integration.json",
     "start": "node dist/index.js",
     "db:types": "kysely-codegen --env-file .env --out-file src/db-types.ts"
   },
