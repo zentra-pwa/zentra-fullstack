@@ -139,6 +139,11 @@ jobs:
       - name: Typecheck integration tests
         working-directory: backend
         run: npm run typecheck:integration
+      - name: Verify db-types.ts matches the migrations
+        working-directory: backend
+        env:
+          DB_TYPES_CHECK_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: npm run db:types:check
       - name: Run backend integration tests
         working-directory: backend
         run: npm run test:integration
