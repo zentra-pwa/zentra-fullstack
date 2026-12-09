@@ -3,6 +3,7 @@ import { ZodError } from 'zod'
 import type { ApiRouterOptions } from './routes'
 import { createApiRouter } from './routes'
 import { HttpError } from './errors/http-error'
+import { EmailDeliveryError } from './email/resend-email'
 
 export interface AppOptions extends ApiRouterOptions {
   appEnv: string
@@ -13,6 +14,13 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof HttpError) {
     res.status(error.status).json({
       error: { code: error.code, message: error.message },
+    })
+    return
+  }
+
+  if (error instanceof EmailDeliveryError) {
+    res.status(502).json({
+      error: { code: 'email_delivery_failed', message: 'No se pudo enviar el correo.' },
     })
     return
   }

@@ -42,6 +42,36 @@ SELECT extensions.ok(
   'new accounts can remain pending activation'
 );
 
+SELECT extensions.ok(
+  EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.token_cuenta'::regclass
+      AND confrelid = 'public.empleado'::regclass
+      AND contype = 'f'
+  )
+  AND NOT EXISTS (
+    SELECT 1
+    FROM pg_catalog.pg_constraint
+    WHERE conrelid = 'public.token_cuenta'::regclass
+      AND confrelid = 'public.usuario'::regclass
+      AND contype = 'f'
+  ),
+  'account activation tokens can exist before a usuario row'
+);
+
+SELECT extensions.is(
+  (SELECT vigencia_token_activacion_horas FROM public.organizacion WHERE id = 1),
+  72,
+  'activation tokens use the configured 72-hour default'
+);
+
+SELECT extensions.is(
+  (SELECT vigencia_token_restablecimiento_minutos FROM public.organizacion WHERE id = 1),
+  20,
+  'password reset tokens use the configured 20-minute default'
+);
+
 SELECT * FROM extensions.finish();
 
 ROLLBACK;

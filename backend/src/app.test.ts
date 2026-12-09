@@ -7,13 +7,24 @@ import type {
   SessionsService,
   SessionCredentials,
 } from './auth/auth.types'
+import type { AccountService } from './auth/account.types'
 import { createApp } from './app'
 import { HttpError } from './errors/http-error'
+import { EmailDeliveryError } from './email/resend-email'
 import { REFRESH_COOKIE_NAME } from './security/auth-cookies'
 
 const frontendOrigin = 'http://localhost:5173'
 const now = new Date('2026-12-08T12:00:00.000Z')
 const sessionId = 'c71b69e6-34ea-45bd-a658-7f6d2500e847'
+
+function emptyAccountService(): AccountService {
+  return {
+    inviteEmployee: async () => {},
+    activateAccount: async () => {},
+    requestPasswordReset: async () => {},
+    resetPassword: async () => {},
+  }
+}
 
 function credentials(refreshToken: string): SessionCredentials & { accessToken: string } {
   return {
@@ -64,6 +75,7 @@ test('login requires same-origin requests and keeps refresh token out of the JSO
     next()
   }
   const app = createApp({
+    accountService: emptyAccountService(),
     appEnv: 'local',
     authService,
     authenticate,
@@ -131,6 +143,7 @@ test('session routes require authentication and revoke only through the session 
     next()
   }
   const app = createApp({
+    accountService: emptyAccountService(),
     appEnv: 'local',
     authService,
     authenticate,
@@ -173,6 +186,7 @@ test('refresh rotates the cookie and logout clears it', async () => {
   }
   const authenticate: RequestHandler = (_req, _res, next) => next()
   const app = createApp({
+    accountService: emptyAccountService(),
     appEnv: 'local',
     authService,
     authenticate,
@@ -203,5 +217,137 @@ test('refresh rotates the cookie and logout clears it', async () => {
     assert.equal(logoutResponse.status, 204)
     assert.equal(logoutToken, 'N'.repeat(43))
     assert.match(logoutResponse.headers.get('set-cookie') ?? '', /Max-Age=0/)
+  })
+})
+
+test('only RR. HH. can issue an employee invitation', async () => {
+  let invitedEmployeeId: number | undefined
+  const accountService: AccountService = {
+    ...emptyAccountService(),
+    inviteEmployee: async (employeeId) => {
+      invitedEmployeeId = employeeId
+    },
+  }
+  const authenticate: RequestHandler = (req, res, next) => {
+    const role = req.get('x-test-role') === 'rrhh' ? 'rrhh' : 'empleado'
+    res.locals.authenticatedUser = { employeeId: 7, role, sessionId }
+    next()
+  }
+  const app = createApp({
+    accountService,
+    appEnv: 'local',
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate,
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const denied = await fetch(`${baseUrl}/api/auth/invitations/55`, { method: 'POST' })
+    assert.equal(denied.status, 403)
+    assert.equal(invitedEmployeeId, undefined)
+
+    const response = await fetch(`${baseUrl}/api/auth/invitations/55`, {
+      method: 'POST',
+      headers: { 'x-test-role': 'rrhh' },
+    })
+    assert.equal(response.status, 202)
+    assert.equal(invitedEmployeeId, 55)
+  })
+})
+
+test('password reset request does not reveal provider delivery failures', async () => {
+  const accountService: AccountService = {
+    ...emptyAccountService(),
+    requestPasswordReset: async () => {
+      throw new EmailDeliveryError('provider rejected the message', 403)
+    },
+  }
+  const app = createApp({
+    accountService,
+    appEnv: 'local',
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/password/forgot`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'person@example.com' }),
+    })
+    const body = await response.json() as { message: string }
+
+    assert.equal(response.status, 202)
+    assert.match(body.message, /Si la cuenta existe/)
+  })
+})
+
+test('activation and password reset token endpoints accept only valid new passwords', async () => {
+  const completed: Array<{ action: string; token: string; password: string }> = []
+  const accountService: AccountService = {
+    ...emptyAccountService(),
+    activateAccount: async (token, password) => {
+      completed.push({ action: 'activate', token, password })
+    },
+    resetPassword: async (token, password) => {
+      completed.push({ action: 'reset', token, password })
+    },
+  }
+  const app = createApp({
+    accountService,
+    appEnv: 'local',
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const invalid = await fetch(`${baseUrl}/api/auth/activation/confirm`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'A'.repeat(43), password: 'short' }),
+    })
+    assert.equal(invalid.status, 400)
+    assert.equal(completed.length, 0)
+
+    const activation = await fetch(`${baseUrl}/api/auth/activation/confirm`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'A'.repeat(43), password: 'a secure password' }),
+    })
+    assert.equal(activation.status, 204)
+
+    const reset = await fetch(`${baseUrl}/api/auth/password/reset`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'B'.repeat(43), password: 'another safe password' }),
+    })
+    assert.equal(reset.status, 204)
+    assert.deepEqual(completed, [
+      { action: 'activate', token: 'A'.repeat(43), password: 'a secure password' },
+      { action: 'reset', token: 'B'.repeat(43), password: 'another safe password' },
+    ])
   })
 })

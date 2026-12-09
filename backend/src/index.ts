@@ -6,6 +6,9 @@ import { DefaultSessionsService } from './services/sessions.service'
 import { createAuthenticateMiddleware } from './middleware/authenticate'
 import { getAccessTokenSecret } from './security/access-tokens'
 import { db, pool } from './db'
+import { KyselyAccountRepository } from './repositories/account.repository'
+import { DefaultAccountService } from './services/account.service'
+import { createResendEmailSenderFromEnv } from './email/resend-email'
 
 const PORT = process.env.PORT ?? 3000
 const APP_ENV = process.env.APP_ENV ?? 'local'
@@ -24,9 +27,16 @@ if (parsedFrontendOrigin.origin !== frontendOriginValue) {
 const authRepository = new KyselyAuthRepository(db)
 const authService = new DefaultAuthService(authRepository, accessTokenSecret)
 const sessionsService = new DefaultSessionsService(authRepository)
+const accountRepository = new KyselyAccountRepository(db)
+const accountService = new DefaultAccountService(
+  accountRepository,
+  createResendEmailSenderFromEnv(),
+  frontendOriginValue,
+)
 const authenticate = createAuthenticateMiddleware(authRepository, accessTokenSecret)
 
 const app = createApp({
+  accountService,
   appEnv: APP_ENV,
   authService,
   authenticate,
