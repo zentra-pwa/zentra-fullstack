@@ -208,12 +208,13 @@ INSERT INTO public.usuario (
   intentos_fallidos,
   bloqueado_hasta,
   ultimo_acceso,
-  aviso_privacidad_aceptado_en
+  aviso_privacidad_aceptado_en,
+  activado_en
 )
 VALUES
-  (1, 'empleado', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04'),
-  (2, 'supervisor', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04'),
-  (3, 'rrhh', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04');
+  (1, 'empleado', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04', now()),
+  (2, 'supervisor', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04', now()),
+  (3, 'rrhh', 'seed-only-not-a-valid-password-hash', 0, NULL, NULL, '2026-12-01 12:00:00-04', now());
 
 INSERT INTO public.saldo_vacaciones (
   id,

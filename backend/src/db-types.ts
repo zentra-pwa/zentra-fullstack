@@ -1063,6 +1063,7 @@ export interface UbicacionTrabajo {
 }
 
 export interface Usuario {
+  activado_en: Timestamp | null;
   aviso_privacidad_aceptado_en: Timestamp | null;
   bloqueado_hasta: Timestamp | null;
   empleado_id: number;

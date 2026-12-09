@@ -101,11 +101,13 @@ replay from an unknown token. The session's absolute expiry also caps every
 refresh token, so expiry is not duplicated on each token row. Deleting a
 session cascades to its token hashes after retention.
 
-The database schema and grants are ready for login/session endpoints, but
-authentication logic, refresh replay handling, cookies, inactivity checks, and
-the external purge cron are not implemented or covered by these SQL tests.
-The retention purge must remove a session only after its effective expiry or
-revocation plus 30 days.
+The backend implements login, access-token verification, refresh rotation,
+logout, and ownership-scoped session listing/revocation. The API tests cover
+HTTP behavior and service policies with repository doubles; these SQL tests
+cover schema constraints and grants, not end-to-end execution against
+`zentra_app`. Account activation/password-reset delivery and the external
+purge cron remain unimplemented. The retention purge must remove a session
+only after its effective expiry or revocation plus 30 days.
 
 ## Pending human approval
 

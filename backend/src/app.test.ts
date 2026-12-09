@@ -1,0 +1,207 @@
+import assert from 'node:assert/strict'
+import { once } from 'node:events'
+import { test } from 'node:test'
+import type { RequestHandler } from 'express'
+import type {
+  AuthService,
+  SessionsService,
+  SessionCredentials,
+} from './auth/auth.types'
+import { createApp } from './app'
+import { HttpError } from './errors/http-error'
+import { REFRESH_COOKIE_NAME } from './security/auth-cookies'
+
+const frontendOrigin = 'http://localhost:5173'
+const now = new Date('2026-12-08T12:00:00.000Z')
+const sessionId = 'c71b69e6-34ea-45bd-a658-7f6d2500e847'
+
+function credentials(refreshToken: string): SessionCredentials & { accessToken: string } {
+  return {
+    accessToken: 'signed-access-token',
+    employeeId: 42,
+    expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
+    refreshToken,
+    role: 'empleado',
+    sessionId,
+  }
+}
+
+async function withServer(
+  app: ReturnType<typeof createApp>,
+  run: (baseUrl: string) => Promise<void>,
+): Promise<void> {
+  const server = app.listen(0)
+  await once(server, 'listening')
+
+  try {
+    const address = server.address()
+    assert.ok(address && typeof address !== 'string')
+    await run(`http://127.0.0.1:${address.port}`)
+  } finally {
+    const closed = once(server, 'close')
+    server.close()
+    await closed
+  }
+}
+
+test('login requires same-origin requests and keeps refresh token out of the JSON body', async () => {
+  const authService: AuthService = {
+    login: async () => credentials('R'.repeat(43)),
+    refresh: async () => credentials('N'.repeat(43)),
+    logout: async () => {},
+  }
+  const sessionsService: SessionsService = {
+    list: async () => [],
+    revoke: async () => {},
+  }
+  const authenticate: RequestHandler = (req, res, next) => {
+    if (req.get('authorization') !== 'Bearer test-access-token') {
+      next(new HttpError(401, 'unauthorized', 'Autenticación requerida.'))
+      return
+    }
+
+    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId }
+    next()
+  }
+  const app = createApp({
+    appEnv: 'local',
+    authService,
+    authenticate,
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService,
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const denied = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'employee@example.com', password: 'a-password' }),
+    })
+    assert.equal(denied.status, 403)
+
+    const response = await fetch(`${baseUrl}/api/auth/login`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/json',
+        origin: frontendOrigin,
+      },
+      body: JSON.stringify({ email: 'employee@example.com', password: 'a-password' }),
+    })
+    const body = await response.json() as Record<string, unknown>
+    const cookie = response.headers.get('set-cookie')
+
+    assert.equal(response.status, 200)
+    assert.equal(body.accessToken, 'signed-access-token')
+    assert.equal('refreshToken' in body, false)
+    assert.match(cookie ?? '', /HttpOnly/)
+    assert.match(cookie ?? '', /SameSite=Strict/)
+    assert.match(cookie ?? '', /Path=\/api\/auth/)
+    assert.doesNotMatch(cookie ?? '', /Secure/)
+  })
+})
+
+test('session routes require authentication and revoke only through the session service', async () => {
+  let revokedId: string | undefined
+  const authService: AuthService = {
+    login: async () => credentials('R'.repeat(43)),
+    refresh: async () => credentials('N'.repeat(43)),
+    logout: async () => {},
+  }
+  const sessionsService: SessionsService = {
+    list: async () => [{
+      id: sessionId,
+      createdAt: now,
+      lastActivityAt: now,
+      expiresAt: new Date(now.getTime() + 60_000),
+      current: true,
+    }],
+    revoke: async (_user, id) => {
+      revokedId = id
+    },
+  }
+  const authenticate: RequestHandler = (req, res, next) => {
+    if (req.get('authorization') !== 'Bearer test-access-token') {
+      next(new HttpError(401, 'unauthorized', 'Autenticación requerida.'))
+      return
+    }
+
+    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId }
+    next()
+  }
+  const app = createApp({
+    appEnv: 'local',
+    authService,
+    authenticate,
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService,
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/sessions`)
+    assert.equal(response.status, 401)
+
+    const listResponse = await fetch(`${baseUrl}/api/auth/sessions`, {
+      headers: { authorization: 'Bearer test-access-token' },
+    })
+    assert.equal(listResponse.status, 200)
+
+    const revokeResponse = await fetch(`${baseUrl}/api/auth/sessions/${sessionId}`, {
+      method: 'DELETE',
+      headers: { authorization: 'Bearer test-access-token' },
+    })
+    assert.equal(revokeResponse.status, 204)
+    assert.equal(revokedId, sessionId)
+  })
+})
+
+test('refresh rotates the cookie and logout clears it', async () => {
+  let logoutToken: string | undefined
+  const authService: AuthService = {
+    login: async () => credentials('R'.repeat(43)),
+    refresh: async () => credentials('N'.repeat(43)),
+    logout: async (token) => {
+      logoutToken = token
+    },
+  }
+  const sessionsService: SessionsService = {
+    list: async () => [],
+    revoke: async () => {},
+  }
+  const authenticate: RequestHandler = (_req, _res, next) => next()
+  const app = createApp({
+    appEnv: 'local',
+    authService,
+    authenticate,
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService,
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const refreshResponse = await fetch(`${baseUrl}/api/auth/refresh`, {
+      method: 'POST',
+      headers: {
+        cookie: `${REFRESH_COOKIE_NAME}=${'A'.repeat(43)}`,
+        origin: frontendOrigin,
+      },
+    })
+    assert.equal(refreshResponse.status, 200)
+    assert.match(refreshResponse.headers.get('set-cookie') ?? '', /zentra_refresh=N{43}/)
+
+    const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
+      method: 'POST',
+      headers: {
+        cookie: `${REFRESH_COOKIE_NAME}=${'N'.repeat(43)}`,
+        origin: frontendOrigin,
+      },
+    })
+    assert.equal(logoutResponse.status, 204)
+    assert.equal(logoutToken, 'N'.repeat(43))
+    assert.match(logoutResponse.headers.get('set-cookie') ?? '', /Max-Age=0/)
+  })
+})
