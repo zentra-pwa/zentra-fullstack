@@ -31,9 +31,11 @@ jobs:
           filters: |
             frontend:
               - 'frontend/**'
+              - '.nvmrc'
               - '.github/workflows/ci.yml'
             backend:
               - 'backend/**'
+              - '.nvmrc'
               - '.github/workflows/ci.yml'
             supabase:
               - 'supabase/**'
