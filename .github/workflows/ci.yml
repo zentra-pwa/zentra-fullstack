@@ -71,12 +71,11 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version: 22
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - run: npm run lint --if-present
-      - run: npm test --if-present
+      - run: npm test
       - run: npm run build
 
   supabase:
@@ -109,9 +108,56 @@ jobs:
             echo "::warning::Supabase local stack cleanup reported an error."
           fi
 
+  backend-integration:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start disposable local Supabase stack
+        shell: bash
+        run: |
+          if ! supabase start \
+            --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "::error::Supabase local startup or migration/seed failed. CLI output was suppressed to avoid logging generated credentials."
+            exit 1
+          fi
+          echo "Supabase local stack started; CLI output was suppressed."
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Typecheck integration tests
+        working-directory: backend
+        run: npm run typecheck:integration
+      - name: Verify db-types.ts matches the migrations
+        working-directory: backend
+        env:
+          DB_TYPES_CHECK_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: npm run db:types:check
+      - name: Run backend integration tests
+        working-directory: backend
+        run: npm run test:integration
+      - name: Stop disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          if ! supabase stop --no-backup > "$RUNNER_TEMP/supabase-stop.log" 2>&1; then
+            echo "::warning::Supabase local stack cleanup reported an error."
+          fi
+
   ci-ok:
     if: always()
-    needs: [changes, frontend, backend, supabase]
+    needs: [changes, frontend, backend, supabase, backend-integration]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs
@@ -120,11 +166,13 @@ jobs:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           SUPABASE_RESULT: ${{ needs.supabase.result }}
+          BACKEND_INTEGRATION_RESULT: ${{ needs.backend-integration.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ||
                 ( "$FRONTEND_RESULT" != "success" && "$FRONTEND_RESULT" != "skipped" ) ||
                 ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ||
-                ( "$SUPABASE_RESULT" != "success" && "$SUPABASE_RESULT" != "skipped" ) ]]; then
+                ( "$SUPABASE_RESULT" != "success" && "$SUPABASE_RESULT" != "skipped" ) ||
+                ( "$BACKEND_INTEGRATION_RESULT" != "success" && "$BACKEND_INTEGRATION_RESULT" != "skipped" ) ]]; then
             echo "CI falló"
             exit 1
           fi
