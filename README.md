@@ -70,7 +70,7 @@ Render despliega solo después de que pasan los checks del CI. Configuración po
 - `APP_ENV=dev` en dev y `APP_ENV=production` en producción.
 - Backend: build `npm ci --include=dev && npm run build`, start `npm start`, más las variables de [`backend/.env.example`](backend/.env.example).
 
-`.github/workflows/post-deploy.yml` corre solo en pushes a `dev` y `main`, y no forma parte de `ci-ok`. Por la URL del frontend (que reenvía `/api` al backend) espera a que `/api/health` devuelva `commit` (`RENDER_GIT_COMMIT`) igual al SHA del push y el `app_env` esperado; luego espera a que `/version.json` (generado en el build del frontend con `RENDER_GIT_COMMIT`) traiga ese mismo SHA, y comprueba que la raíz responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error.
+`.github/workflows/post-deploy.yml` se lanza solo a mano (`workflow_dispatch`, eligiendo la rama `dev` o `main`) tras un deploy; no corre en push porque Render espera todos los checks del commit y se bloquearía mutuamente. No forma parte de `ci-ok`. Por la URL del frontend (que reenvía `/api` al backend) espera a que `/api/health` devuelva `commit` (`RENDER_GIT_COMMIT`) igual al SHA del push y el `app_env` esperado; luego espera a que `/version.json` (generado en el build del frontend con `RENDER_GIT_COMMIT`) traiga ese mismo SHA, y comprueba que la raíz responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error.
 
 
 ## Autenticación del backend

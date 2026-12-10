@@ -1,10 +1,11 @@
 name: Post-deploy check
 
-# Not part of ci-ok or the required checks: Render deploys only after ci-ok
-# passes, so gating on this workflow would be circular.
+# Manual only. Render's "After CI Checks Pass" waits for ALL check runs of the
+# commit, so a workflow triggered by push would be one of those checks and would
+# wait for a deploy that waits for it (deadlock). Run it by hand after a deploy,
+# selecting the dev or main branch ("Use workflow from").
 on:
-  push:
-    branches: [dev, main]
+  workflow_dispatch:
 
 # A newer push supersedes the deploy being verified; cancel instead of failing.
 concurrency:
