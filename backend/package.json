@@ -16,6 +16,9 @@
   "author": "",
   "license": "ISC",
   "description": "",
+  "engines": {
+    "node": ">=22.13"
+  },
   "dependencies": {
     "bcrypt": "^6.0.0",
     "cookie": "^1.0.2",
