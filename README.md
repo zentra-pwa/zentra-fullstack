@@ -3,7 +3,7 @@
 ## Estado del proyecto
 
 - **Implementado:** autenticación, sesiones, invitación de empleados y restablecimiento de cuenta (ver [Autenticación del backend](#autenticación-del-backend)).
-- **Frontend:** esqueleto mínimo (React + Vite + Tailwind); aún sin pruebas ni pantallas de negocio.
+- **Frontend:** esqueleto mínimo (React + Vite + Tailwind) con una prueba de Vitest; aún sin pantallas de negocio.
 - **Stack:** Node 22.22.0, backend Express + Kysely sobre PostgreSQL 17 (Supabase), frontend React + Vite.
 - **Base de datos:** las migraciones viven en `supabase/migrations` y se aplican a mano con `supabase db push`; no hay despliegue automático de migraciones. Los tipos de Kysely (`backend/src/db-types.ts`) se generan con `npm run db:types` y el CI verifica que estén al día.
 - **Hosting:** Render (frontend y backend) en `dev` y `production`, con base de datos en dos proyectos de Supabase.
@@ -44,7 +44,7 @@ El servidor de desarrollo de Vite reenvía las solicitudes `/api` al backend loc
 | `backend` | `npm run build` / `npm run typecheck:integration` | Typecheck del backend y de las pruebas de integración. |
 | `backend` | `npm run test:integration` | Repositorios contra PostgreSQL real con el rol `zentra_app`. |
 | `backend` | `DB_TYPES_CHECK_URL=<url local> npm run db:types:check` | Falla si `db-types.ts` no coincide con las migraciones. |
-| `frontend` | `npm run lint` / `npm run build` | Lint y typecheck + build (aún no hay script `test`). |
+| `frontend` | `npm run lint` / `npm test` / `npm run build` | Lint, pruebas con Vitest (la de `version-plugin`) y typecheck + build. |
 | raíz | `supabase test db supabase/tests/database` | Pruebas SQL de las migraciones (con el stack local en marcha). |
 
 Las pruebas de integración y de migraciones necesitan el stack local de Supabase. Es el mismo que arranca el CI:
@@ -61,8 +61,7 @@ El stack usa `postgresql://postgres:postgres@127.0.0.1:54322/postgres`; el seed 
 
 - `frontend`: lint, `npm test --if-present` y build (incluye typecheck).
 - `backend`: `npm test` y `npm run build`.
-- `supabase`: pruebas SQL de las migraciones.
-- `backend-integration`: typecheck de integración, `db:types:check` y pruebas de integración.
+- `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
 - `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub.
 
 Render despliega solo después de que pasan los checks del CI. Configuración por servicio en Render:
@@ -71,7 +70,7 @@ Render despliega solo después de que pasan los checks del CI. Configuración po
 - `APP_ENV=dev` en dev y `APP_ENV=production` en producción.
 - Backend: build `npm ci --include=dev && npm run build`, start `npm start`, más las variables de [`backend/.env.example`](backend/.env.example).
 
-`.github/workflows/post-deploy.yml` corre solo en pushes a `dev` y `main`, y no forma parte de `ci-ok`. Consulta `/api/health` por la URL del frontend (que reenvía `/api` al backend) hasta que `commit` (`RENDER_GIT_COMMIT`) coincida con el SHA del push y `app_env` sea el esperado, y comprueba que la raíz del frontend responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error. Solo verifica el commit del backend, no el del frontend.
+`.github/workflows/post-deploy.yml` corre solo en pushes a `dev` y `main`, y no forma parte de `ci-ok`. Por la URL del frontend (que reenvía `/api` al backend) espera a que `/api/health` devuelva `commit` (`RENDER_GIT_COMMIT`) igual al SHA del push y el `app_env` esperado; luego espera a que `/version.json` (generado en el build del frontend con `RENDER_GIT_COMMIT`) traiga ese mismo SHA, y comprueba que la raíz responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error.
 
 
 ## Autenticación del backend
