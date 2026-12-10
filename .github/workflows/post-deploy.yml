@@ -1,0 +1,68 @@
+name: Post-deploy check
+
+# Not part of ci-ok or the required checks: Render deploys only after ci-ok
+# passes, so gating on this workflow would be circular.
+on:
+  push:
+    branches: [dev, main]
+
+# A newer push supersedes the deploy being verified; cancel instead of failing.
+concurrency:
+  group: post-deploy-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      FRONTEND_URL: ${{ github.ref_name == 'main' && vars.FRONTEND_URL_PROD || vars.FRONTEND_URL_DEV }}
+      EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
+      EXPECTED_SHA: ${{ github.sha }}
+    steps:
+      - name: Require the frontend URL variable
+        run: |
+          if [ -z "$FRONTEND_URL" ]; then
+            echo "::error::Missing repository variable FRONTEND_URL_DEV (dev) or FRONTEND_URL_PROD (main)."
+            exit 1
+          fi
+
+      - name: Wait for the backend to report this commit
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+          for attempt in $(seq 1 60); do
+            body="$(curl -sS --max-time 20 "$FRONTEND_URL/api/health" || true)"
+            commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+            app_env="$(printf '%s' "$body" | jq -r '.app_env // empty' 2>/dev/null || true)"
+            echo "attempt $attempt/60: commit='${commit:-<none>}' app_env='${app_env:-<none>}'"
+
+            if [ "$commit" = "$EXPECTED_SHA" ]; then
+              if [ "$app_env" != "$EXPECTED_APP_ENV" ]; then
+                echo "::error::Deployed commit matches but app_env is '$app_env', expected '$EXPECTED_APP_ENV'."
+                exit 1
+              fi
+              echo "Backend is running $EXPECTED_SHA with app_env=$app_env."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::The backend did not report commit $EXPECTED_SHA within 15 minutes."
+          exit 1
+
+      - name: Check the frontend serves the app
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+          for attempt in $(seq 1 20); do
+            status="$(curl -sS --max-time 20 -o page.html -w '%{http_code}' "$FRONTEND_URL/" || true)"
+            if [ "$status" = "200" ] && grep -q 'id="root"' page.html; then
+              echo "Frontend responded 200 and contains the app container."
+              exit 0
+            fi
+            echo "attempt $attempt/20: status='$status'"
+            sleep 15
+          done
+          echo "::error::Frontend did not return 200 with id=\"root\"."
+          exit 1
