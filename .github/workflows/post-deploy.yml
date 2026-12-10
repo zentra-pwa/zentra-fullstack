@@ -18,7 +18,7 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     env:
       FRONTEND_URL: ${{ github.ref_name == 'main' && vars.FRONTEND_URL_PROD || vars.FRONTEND_URL_DEV }}
       EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
@@ -69,6 +69,22 @@ jobs:
           done
 
           echo "::error::Backend did not report commit $EXPECTED_SHA within 15 minutes (ci-ok: $(ci_conclusion)). If CI passed, check the deploy logs and environment variables in Render."
+          exit 1
+
+      - name: Wait for the frontend to serve this commit
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+          for attempt in $(seq 1 30); do
+            body="$(curl -sS --max-time 20 -H 'Cache-Control: no-cache' "$FRONTEND_URL/version.json?t=$(date +%s)" || true)"
+            commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+            echo "attempt $attempt/30: frontend commit='${commit:-<none>}'"
+            if [ "$commit" = "$EXPECTED_SHA" ]; then
+              echo "Frontend is serving $EXPECTED_SHA."
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Frontend did not serve version.json with commit $EXPECTED_SHA within 7.5 minutes. If it stays empty, RENDER_GIT_COMMIT was not available during the frontend build; otherwise check the frontend deploy in Render."
           exit 1
 
       - name: Check the frontend serves the app
