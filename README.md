@@ -33,7 +33,9 @@ de Resend en `backend/.env`. No compartas ni confirmes claves en el repositorio.
 Con `onboarding@resend.dev`, Resend limita la entrega al correo verificado de
 la cuenta propietaria de la API key; usa esa dirección para las pruebas locales
 y la demostración MVP.
-En producción, `APP_ENV=production` activa el atributo `Secure` de la cookie.
+`APP_ENV` solo acepta `local`, `dev` o `production` (si no se define, se usa
+`local`; cualquier otro valor impide el arranque). El atributo `Secure` de la
+cookie se activa en todo ambiente distinto de `local`.
 El refresh token se entrega solo en una cookie `HttpOnly`, `SameSite=Strict`,
 limitada a `/api/auth`; el backend guarda únicamente su hash SHA-256.
 

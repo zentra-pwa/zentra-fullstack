@@ -9,9 +9,10 @@ import { db, pool } from './db'
 import { KyselyAccountRepository } from './repositories/account.repository'
 import { DefaultAccountService } from './services/account.service'
 import { createResendEmailSenderFromEnv } from './email/resend-email'
+import { resolveAppEnv } from './config/app-env'
 
 const PORT = process.env.PORT ?? 3000
-const APP_ENV = process.env.APP_ENV ?? 'local'
+const { appEnv: APP_ENV, secureCookies: SECURE_COOKIES } = resolveAppEnv(process.env.APP_ENV)
 const accessTokenSecret = getAccessTokenSecret()
 const frontendOriginValue = process.env.FRONTEND_ORIGIN
 
@@ -44,7 +45,7 @@ const app = createApp({
     await pool.query('select 1')
   },
   frontendOrigin: frontendOriginValue,
-  secureCookies: APP_ENV === 'production',
+  secureCookies: SECURE_COOKIES,
   sessionsService,
 })
 
