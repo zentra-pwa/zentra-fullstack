@@ -1,6 +1,20 @@
 # Zentra
 
+## Estado del proyecto
+
+- **Implementado:** autenticación, sesiones, invitación de empleados y restablecimiento de cuenta (ver [Autenticación del backend](#autenticación-del-backend)).
+- **Frontend:** esqueleto mínimo (React + Vite + Tailwind); aún sin pruebas ni pantallas de negocio.
+- **Stack:** Node 22.22.0, backend Express + Kysely sobre PostgreSQL 17 (Supabase), frontend React + Vite.
+- **Base de datos:** las migraciones viven en `supabase/migrations` y se aplican a mano con `supabase db push`; no hay despliegue automático de migraciones. Los tipos de Kysely (`backend/src/db-types.ts`) se generan con `npm run db:types` y el CI verifica que estén al día.
+- **Hosting:** Render (frontend y backend) en `dev` y `production`, con base de datos en dos proyectos de Supabase.
+
+## Requisitos
+
+- Node `22.22.0`, la versión de [.nvmrc](.nvmrc); el CI y Render usan la misma. `engines` acepta `>=22.13 <23`.
+- Para las pruebas de integración y de migraciones: Docker y la Supabase CLI (el CI usa la `3.5.0`).
+
 ## Desarrollo local
+
 
 1. Copia `backend\.env.example` a `backend\.env` y completa `DATABASE_URL` con la URL de tu base de datos de desarrollo. Configura `FRONTEND_ORIGIN` y genera `ACCESS_TOKEN_SECRET` localmente (por ejemplo, con `[Convert]::ToBase64String([Security.Cryptography.RandomNumberGenerator]::GetBytes(32))` en PowerShell). No guardes ese secreto en el repositorio. Si la conexión remota requiere un certificado CA personalizado, configura `DATABASE_CA_CERT`.
 2. En una terminal, instala las dependencias e inicia el backend:
@@ -21,6 +35,44 @@
    ```
 
 El servidor de desarrollo de Vite reenvía las solicitudes `/api` al backend local.
+
+## Pruebas
+
+| Dónde | Comando | Qué hace |
+| --- | --- | --- |
+| `backend` | `npm test` | Pruebas unitarias y de la app Express, sin base de datos. |
+| `backend` | `npm run build` / `npm run typecheck:integration` | Typecheck del backend y de las pruebas de integración. |
+| `backend` | `npm run test:integration` | Repositorios contra PostgreSQL real con el rol `zentra_app`. |
+| `backend` | `DB_TYPES_CHECK_URL=<url local> npm run db:types:check` | Falla si `db-types.ts` no coincide con las migraciones. |
+| `frontend` | `npm run lint` / `npm run build` | Lint y typecheck + build (aún no hay script `test`). |
+| raíz | `supabase test db supabase/tests/database` | Pruebas SQL de las migraciones (con el stack local en marcha). |
+
+Las pruebas de integración y de migraciones necesitan el stack local de Supabase. Es el mismo que arranca el CI:
+
+```powershell
+supabase start --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+```
+
+El stack usa `postgresql://postgres:postgres@127.0.0.1:54322/postgres`; el seed (`supabase/seed.sql`) se aplica solo. Las pruebas de integración **se niegan a ejecutarse** si `DATABASE_URL` o `INTEGRATION_ADMIN_DATABASE_URL` no apuntan a `localhost`, `127.0.0.1` o `::1`, porque crean y borran datos. Detén el stack con `supabase stop --no-backup`.
+
+## CI y despliegue
+
+`.github/workflows/ci.yml` corre en PRs y pushes a `dev` y `main`, y solo ejecuta los jobs de las áreas que cambiaron (`frontend/`, `backend/`, `supabase/`, `.nvmrc` o el propio workflow):
+
+- `frontend`: lint, `npm test --if-present` y build (incluye typecheck).
+- `backend`: `npm test` y `npm run build`.
+- `supabase`: pruebas SQL de las migraciones.
+- `backend-integration`: typecheck de integración, `db:types:check` y pruebas de integración.
+- `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub.
+
+Render despliega solo después de que pasan los checks del CI. Configuración por servicio en Render:
+
+- `NODE_VERSION=22.22.0`.
+- `APP_ENV=dev` en dev y `APP_ENV=production` en producción.
+- Backend: build `npm ci --include=dev && npm run build`, start `npm start`, más las variables de [`backend/.env.example`](backend/.env.example).
+
+`.github/workflows/post-deploy.yml` corre solo en pushes a `dev` y `main`, y no forma parte de `ci-ok`. Consulta `/api/health` por la URL del frontend (que reenvía `/api` al backend) hasta que `commit` (`RENDER_GIT_COMMIT`) coincida con el SHA del push y `app_env` sea el esperado, y comprueba que la raíz del frontend responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error. Solo verifica el commit del backend, no el del frontend.
+
 
 ## Autenticación del backend
 
