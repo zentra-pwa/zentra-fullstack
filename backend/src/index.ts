@@ -44,6 +44,7 @@ const app = createApp({
   checkDatabase: async () => {
     await pool.query('select 1')
   },
+  commit: process.env.RENDER_GIT_COMMIT || undefined,
   frontendOrigin: frontendOriginValue,
   secureCookies: SECURE_COOKIES,
   sessionsService,

@@ -37,6 +37,30 @@ function credentials(refreshToken: string): SessionCredentials & { accessToken: 
   }
 }
 
+test('health reports the deployed commit, or null when it is unknown', async () => {
+  const build = (commit?: string) => createApp({
+    accountService: emptyAccountService(),
+    appEnv: 'dev',
+    authService: { login: async () => credentials('R'.repeat(43)), refresh: async () => credentials('N'.repeat(43)), logout: async () => {} },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    commit,
+    frontendOrigin,
+    secureCookies: true,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+  const sha = 'abadeb8c0ffee00000000000000000000000dead'
+
+  await withServer(build(sha), async (baseUrl) => {
+    const body = await (await     fetch(`${baseUrl}/api/health`)).json()
+    assert.deepEqual(body, { status: 'ok', app_env: 'dev', commit: sha, db: true })
+  })
+  await withServer(build(), async (baseUrl) => {
+    const body = await (await     fetch(`${baseUrl}/api/health`)).json() as Record<string, unknown>
+    assert.equal(body.commit, null)
+  })
+})
+
 async function withServer(
   app: ReturnType<typeof createApp>,
   run: (baseUrl: string) => Promise<void>,

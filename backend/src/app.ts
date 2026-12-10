@@ -8,6 +8,7 @@ import { EmailDeliveryError } from './email/resend-email'
 export interface AppOptions extends ApiRouterOptions {
   appEnv: string
   checkDatabase(): Promise<void>
+  commit?: string
 }
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -60,6 +61,7 @@ export function createApp(options: AppOptions): express.Express {
       res.json({
         status: 'ok',
         app_env: options.appEnv,
+        commit: options.commit ?? null,
         db: true,
       })
     } catch (error) {
