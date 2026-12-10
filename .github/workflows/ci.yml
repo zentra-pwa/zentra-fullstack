@@ -20,6 +20,7 @@ jobs:
     outputs:
       frontend: ${{ steps.filter.outputs.frontend }}
       backend: ${{ steps.filter.outputs.backend }}
+      supabase: ${{ steps.filter.outputs.supabase }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,6 +34,9 @@ jobs:
               - '.github/workflows/ci.yml'
             backend:
               - 'backend/**'
+              - '.github/workflows/ci.yml'
+            supabase:
+              - 'supabase/**'
               - '.github/workflows/ci.yml'
 
   frontend:
@@ -75,9 +79,39 @@ jobs:
       - run: npm test --if-present
       - run: npm run build
 
+  supabase:
+    needs: changes
+    if: needs.changes.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Start disposable local Supabase stack
+        shell: bash
+        run: |
+          if ! supabase start \
+            --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "::error::Supabase local startup or migration/seed failed. CLI output was suppressed to avoid logging generated credentials."
+            exit 1
+          fi
+          echo "Supabase local stack started; CLI output was suppressed."
+      - name: Run database migration tests
+        run: supabase test db supabase/tests/database
+      - name: Stop disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          if ! supabase stop --no-backup > "$RUNNER_TEMP/supabase-stop.log" 2>&1; then
+            echo "::warning::Supabase local stack cleanup reported an error."
+          fi
+
   ci-ok:
     if: always()
-    needs: [changes, frontend, backend]
+    needs: [changes, frontend, backend, supabase]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs
@@ -85,10 +119,12 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          SUPABASE_RESULT: ${{ needs.supabase.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ||
                 ( "$FRONTEND_RESULT" != "success" && "$FRONTEND_RESULT" != "skipped" ) ||
-                ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ]]; then
+                ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ||
+                ( "$SUPABASE_RESULT" != "success" && "$SUPABASE_RESULT" != "skipped" ) ]]; then
             echo "CI falló"
             exit 1
           fi
