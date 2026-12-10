@@ -13,6 +13,7 @@ concurrency:
 
 permissions:
   contents: read
+  checks: read
 
 jobs:
   verify:
@@ -22,6 +23,7 @@ jobs:
       FRONTEND_URL: ${{ github.ref_name == 'main' && vars.FRONTEND_URL_PROD || vars.FRONTEND_URL_DEV }}
       EXPECTED_APP_ENV: ${{ github.ref_name == 'main' && 'production' || 'dev' }}
       EXPECTED_SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
     steps:
       - name: Require the frontend URL variable
         run: |
@@ -33,6 +35,15 @@ jobs:
       - name: Wait for the backend to report this commit
         run: |
           FRONTEND_URL="${FRONTEND_URL%/}"
+
+          # Render only deploys after ci-ok passes. If CI failed, there will be
+          # no deploy, so say so instead of waiting for a commit that never comes.
+          ci_conclusion() {
+            gh api "repos/$GITHUB_REPOSITORY/commits/$EXPECTED_SHA/check-runs" \
+              --jq '[.check_runs[] | select(.name == "ci-ok")] | first | .conclusion // "pending"' \
+              2>/dev/null || echo "unknown"
+          }
+
           for attempt in $(seq 1 60); do
             body="$(curl -sS --max-time 20 "$FRONTEND_URL/api/health" || true)"
             commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
@@ -41,15 +52,23 @@ jobs:
 
             if [ "$commit" = "$EXPECTED_SHA" ]; then
               if [ "$app_env" != "$EXPECTED_APP_ENV" ]; then
-                echo "::error::Deployed commit matches but app_env is '$app_env', expected '$EXPECTED_APP_ENV'."
+                echo "::error::Deployed commit matches but app_env is '$app_env', expected '$EXPECTED_APP_ENV'. Check APP_ENV in the Render service."
                 exit 1
               fi
               echo "Backend is running $EXPECTED_SHA with app_env=$app_env."
               exit 0
             fi
+
+            case "$(ci_conclusion)" in
+              failure | cancelled | timed_out)
+                echo "::error::CI (ci-ok) did not pass for $EXPECTED_SHA, so Render will not deploy it. Fix CI first; this is not a deploy problem."
+                exit 1
+                ;;
+            esac
             sleep 15
           done
-          echo "::error::The backend did not report commit $EXPECTED_SHA within 15 minutes."
+
+          echo "::error::Backend did not report commit $EXPECTED_SHA within 15 minutes (ci-ok: $(ci_conclusion)). If CI passed, check the deploy logs and environment variables in Render."
           exit 1
 
       - name: Check the frontend serves the app
