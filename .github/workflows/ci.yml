@@ -200,3 +200,114 @@ jobs:
           trigger "backend" RENDER_HOOK_BACKEND_DEV "$HOOK_BACKEND" || failed=1
           trigger "frontend" RENDER_HOOK_FRONTEND_DEV "$HOOK_FRONTEND" || failed=1
           exit "$failed"
+
+  # Render answering 200 to the hook only means the deploy was accepted. This
+  # job waits until the running backend and frontend report this commit (or a
+  # newer one that contains it).
+  verify:
+    needs: deploy
+    if: needs.deploy.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      FRONTEND_URL: ${{ vars.FRONTEND_URL_DEV }}
+      EXPECTED_APP_ENV: dev
+      EXPECTED_SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+      VERIFY_TIMEOUT_SECONDS: 900
+      POLL_INTERVAL_SECONDS: 15
+    steps:
+      - name: Require the frontend URL variable
+        run: |
+          if [ -z "$FRONTEND_URL" ]; then
+            echo "::error::Missing repository variable FRONTEND_URL_DEV."
+            exit 1
+          fi
+
+      - name: Wait for the backend and the frontend to run this commit
+        shell: bash
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+
+          # Accept the run's SHA or a descendant of it (a newer push already
+          # deployed). Never accept based only on dev having moved on: that
+          # would turn green even if this deploy never happened.
+          accepted() {
+            local deployed="$1" status
+            [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 1
+            [ "$deployed" = "$EXPECTED_SHA" ] && return 0
+            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$EXPECTED_SHA...$deployed" --jq .status 2>/dev/null)" || return 1
+            case "$status" in
+              identical | ahead)
+                echo "::notice::A newer commit ($deployed) is already deployed and includes $EXPECTED_SHA."
+                return 0
+                ;;
+            esac
+            return 1
+          }
+
+          backend_ok=0
+          frontend_ok=0
+          backend_commit=""
+          frontend_commit=""
+          deadline=$((SECONDS + VERIFY_TIMEOUT_SECONDS))
+          attempt=0
+
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+
+            if [ "$backend_ok" = 0 ]; then
+              body="$(curl -sS --connect-timeout 10 --max-time 20 "$FRONTEND_URL/api/health" 2>/dev/null || true)"
+              backend_commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+              app_env="$(printf '%s' "$body" | jq -r '.app_env // empty' 2>/dev/null || true)"
+              if [ -n "$backend_commit" ] && accepted "$backend_commit"; then
+                if [ "$app_env" != "$EXPECTED_APP_ENV" ]; then
+                  echo "::error::Backend runs the expected commit but /api/health reports app_env='${app_env:-<none>}', expected '$EXPECTED_APP_ENV'. Check APP_ENV in the Render dev backend."
+                  exit 1
+                fi
+                backend_ok=1
+              fi
+            fi
+
+            if [ "$frontend_ok" = 0 ]; then
+              body="$(curl -sS --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$FRONTEND_URL/version.json?t=$(date +%s)" 2>/dev/null || true)"
+              frontend_commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+              if [ -n "$frontend_commit" ] && accepted "$frontend_commit"; then
+                frontend_ok=1
+              fi
+            fi
+
+            echo "attempt $attempt: backend ok=$backend_ok commit='${backend_commit:-<none>}' | frontend ok=$frontend_ok commit='${frontend_commit:-<none>}'"
+
+            if [ "$backend_ok" = 1 ] && [ "$frontend_ok" = 1 ]; then
+              echo "Backend and frontend are running $EXPECTED_SHA (or a newer commit that contains it)."
+              exit 0
+            fi
+            sleep "$POLL_INTERVAL_SECONDS"
+          done
+
+          if [ "$backend_ok" = 0 ]; then
+            echo "::error::Backend check failed: /api/health did not report $EXPECTED_SHA within $((VERIFY_TIMEOUT_SECONDS / 60)) minutes (last commit: '${backend_commit:-<none>}'). Empty means an old backend or RENDER_GIT_COMMIT missing; otherwise check the backend deploy in Render."
+          fi
+          if [ "$frontend_ok" = 0 ]; then
+            echo "::error::Frontend check failed: /version.json did not report $EXPECTED_SHA within $((VERIFY_TIMEOUT_SECONDS / 60)) minutes (last commit: '${frontend_commit:-<none>}'). Empty means RENDER_GIT_COMMIT was not available in the static site build; otherwise check the frontend deploy in Render."
+          fi
+          exit 1
+
+      - name: Check the frontend serves the app
+        shell: bash
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+          for attempt in $(seq 1 10); do
+            status="$(curl -sS --connect-timeout 10 --max-time 20 -o page.html -w '%{http_code}' "$FRONTEND_URL/" 2>/dev/null || true)"
+            if [ "$status" = "200" ] && grep -q 'id="root"' page.html; then
+              echo "Frontend responded 200 and contains the app container."
+              exit 0
+            fi
+            echo "attempt $attempt/10: status='${status:-<none>}'"
+            sleep "$POLL_INTERVAL_SECONDS"
+          done
+          echo "::error::Frontend root check failed: expected HTTP 200 with id=\"root\"."
+          exit 1
