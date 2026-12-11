@@ -161,7 +161,9 @@ jobs:
   # ci-ok passed, through the services' Deploy Hooks.
   deploy:
     needs: ci-ok
-    if: needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    # !cancelled() replaces the implicit success(), which skips this job when
+    # any ancestor (frontend/backend/database) was skipped by the path filter.
+    if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions: {}
@@ -212,7 +214,7 @@ jobs:
   # newer one that contains it).
   verify:
     needs: deploy
-    if: needs.deploy.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
     runs-on: ubuntu-latest
     timeout-minutes: 25
     permissions:
