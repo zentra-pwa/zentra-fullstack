@@ -64,14 +64,30 @@ El stack usa `postgresql://postgres:postgres@127.0.0.1:54322/postgres`; el seed 
 - `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
 - `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub.
 
-Render despliega solo después de que pasan los checks del CI. Configuración por servicio en Render:
+### Despliegue en `dev` (automático)
+
+Un push a `dev` sigue el flujo `ci-ok → deploy → verify`, dentro de `ci.yml`. Los jobs `deploy` y `verify` se omiten en PRs y en `main`.
+
+- `deploy`: solo corre si `ci-ok` terminó en `success`. Llama con `POST` a los Deploy Hooks de Render del backend y del frontend de dev, añadiendo `&ref=<SHA del push>` para desplegar ese commit. Falla con un mensaje claro si falta un secreto o si Render responde 404 (el commit no existe), 401 (hook incorrecto o regenerado) u otro código. Un 200 solo significa que Render aceptó la orden. No reintenta, para no encolar deploys duplicados, y nunca imprime las URLs de los hooks. Su `concurrency` (`deploy-dev`) no cancela deploys en curso.
+- `verify`: espera, hasta 15 minutos compartidos y consultando cada 15 s, a que `/api/health` (backend) y `/version.json` (frontend, generado en el build con `RENDER_GIT_COMMIT`) devuelvan el SHA del push, o un commit posterior que lo contenga (se comprueba con la API `compare` de GitHub; en ese caso pasa con un aviso). Exige `app_env=dev` y que la raíz responda 200 con `id="root"`. Todo se consulta por la URL del frontend, que reenvía `/api` al backend.
+
+Requisitos (se configuran a mano):
+
+- Secretos de GitHub: `RENDER_HOOK_BACKEND_DEV` (Web Service) y `RENDER_HOOK_FRONTEND_DEV` (Static Site), con la URL completa del Deploy Hook de Render (incluye `?key=...`).
+- Variable de GitHub (no secreto): `FRONTEND_URL_DEV`, sin barra final.
+- En Render, los dos servicios de dev con auto-deploy en **Off**. Con "After CI Checks Pass" Render espera todos los checks del commit, y `verify` espera al deploy: se bloquearían mutuamente.
+
+Limitación conocida de `verify`: si alguien despliega a mano en el servicio de dev un commit de otra rama que descienda del SHA del run, `verify` lo daría por bueno. Es un caso raro y aceptado en `dev`.
+
+### Producción (sin cambios)
+
+Los servicios de producción siguen en "After CI Checks Pass": Render despliega solo después de que pasan los checks del CI. No hay hooks ni secretos de producción. La comprobación posterior es manual: `.github/workflows/post-deploy.yml` se lanza con `workflow_dispatch`, eligiendo la rama `main` (o `dev`); no forma parte de `ci-ok`. Espera `/api/health`, `/version.json` y la raíz por la URL del frontend, y necesita la variable `FRONTEND_URL_PROD`.
+
+### Configuración de los servicios en Render
 
 - `NODE_VERSION=22.22.0`.
 - `APP_ENV=dev` en dev y `APP_ENV=production` en producción.
 - Backend: build `npm ci --include=dev && npm run build`, start `npm start`, más las variables de [`backend/.env.example`](backend/.env.example).
-
-`.github/workflows/post-deploy.yml` se lanza solo a mano (`workflow_dispatch`, eligiendo la rama `dev` o `main`) tras un deploy; no corre en push porque Render espera todos los checks del commit y se bloquearía mutuamente. No forma parte de `ci-ok`. Por la URL del frontend (que reenvía `/api` al backend) espera a que `/api/health` devuelva `commit` (`RENDER_GIT_COMMIT`) igual al SHA del push y el `app_env` esperado; luego espera a que `/version.json` (generado en el build del frontend con `RENDER_GIT_COMMIT`) traiga ese mismo SHA, y comprueba que la raíz responde 200 con `id="root"`. Necesita las variables de repositorio (no secretos) `FRONTEND_URL_DEV` y `FRONTEND_URL_PROD`. Si el CI falló, Render no despliega y el workflow lo indica en su mensaje de error.
-
 
 ## Autenticación del backend
 
