@@ -150,3 +150,53 @@ jobs:
             echo "CI falló"
             exit 1
           fi
+
+  # Render auto-deploy is Off for dev; the deploy is triggered here, only after
+  # ci-ok passed, through the services' Deploy Hooks.
+  deploy:
+    needs: ci-ok
+    if: needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      HOOK_BACKEND: ${{ secrets.RENDER_HOOK_BACKEND_DEV }}
+      HOOK_FRONTEND: ${{ secrets.RENDER_HOOK_FRONTEND_DEV }}
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Trigger the Render deploy hooks (dev)
+        shell: bash
+        run: |
+          # The hook URLs are secrets: never echo them and silence curl's stderr.
+          missing=0
+          [ -n "$HOOK_BACKEND" ] || { echo "::error::Missing secret RENDER_HOOK_BACKEND_DEV."; missing=1; }
+          [ -n "$HOOK_FRONTEND" ] || { echo "::error::Missing secret RENDER_HOOK_FRONTEND_DEV."; missing=1; }
+          [ "$missing" = 0 ] || exit 1
+
+          trigger() {
+            local label="$1" secret_name="$2" url="$3" status rc=0
+            case "$url" in
+              *\?*) ;;
+              *) echo "::error::$secret_name does not look like a Render deploy hook URL (expected '?key=...')."; return 1 ;;
+            esac
+            # No retries: repeating a deploy POST could queue duplicate deploys.
+            status="$(curl -sS --connect-timeout 10 --max-time 30 -X POST -o /dev/null -w '%{http_code}' "${url}&ref=${DEPLOY_SHA}" 2>/dev/null)" || rc=$?
+            if [ "$rc" != 0 ]; then
+              echo "::error::$label: curl failed with exit code $rc (6 = DNS, 7 = connection refused, 28 = timeout). Check Render's status and the hook."
+              return 1
+            fi
+            case "$status" in
+              200) echo "$label: deploy of $DEPLOY_SHA accepted by Render." ;;
+              404) echo "::error::$label: Render answered 404. The commit $DEPLOY_SHA was not found by the service (is it in the connected repository and branch?)."; return 1 ;;
+              401) echo "::error::$label: Render answered 401. The hook is wrong or was regenerated; update $secret_name."; return 1 ;;
+              *) echo "::error::$label: unexpected response '${status:-no response}' from Render."; return 1 ;;
+            esac
+          }
+
+          failed=0
+          trigger "backend" RENDER_HOOK_BACKEND_DEV "$HOOK_BACKEND" || failed=1
+          trigger "frontend" RENDER_HOOK_FRONTEND_DEV "$HOOK_FRONTEND" || failed=1
+          exit "$failed"
