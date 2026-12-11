@@ -79,6 +79,8 @@ Requisitos (se configuran a mano):
 
 La primera ejecución exitosa de `deploy` y `verify` fue el 2026-12-11, al mergear el PR #10 en `dev`.
 
+En los pushes a `dev`, el filtro de rutas compara contra el commit anterior de la rama: un cambio solo de documentación omite `frontend`, `backend` y `database`, pero `deploy` y `verify` siguen corriendo.
+
 Limitación conocida de `verify`: si alguien despliega a mano en el servicio de dev un commit de otra rama que descienda del SHA del run, `verify` lo daría por bueno. Es un caso raro y aceptado en `dev`.
 
 ### Producción (sin cambios)
