@@ -77,6 +77,8 @@ Requisitos (se configuran a mano):
 - Variable de GitHub (no secreto): `FRONTEND_URL_DEV`, sin barra final.
 - En Render, los dos servicios de dev con auto-deploy en **Off**. Con "After CI Checks Pass" Render espera todos los checks del commit, y `verify` espera al deploy: se bloquearían mutuamente.
 
+La primera ejecución exitosa de `deploy` y `verify` fue el 2026-12-11, al mergear el PR #10 en `dev`.
+
 Limitación conocida de `verify`: si alguien despliega a mano en el servicio de dev un commit de otra rama que descienda del SHA del run, `verify` lo daría por bueno. Es un caso raro y aceptado en `dev`.
 
 ### Producción (sin cambios)
