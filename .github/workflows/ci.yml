@@ -18,9 +18,11 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      backend: ${{ steps.filter.outputs.backend }}
-      supabase: ${{ steps.filter.outputs.supabase }}
+      # A push whose "before" is all zeros (new branch) has nothing to compare
+      # against, so every area is treated as changed.
+      frontend: ${{ steps.filter.outputs.frontend == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
+      backend: ${{ steps.filter.outputs.backend == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
+      supabase: ${{ steps.filter.outputs.supabase == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -28,6 +30,10 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
+          # On pushes, compare with the commit the branch pointed to before the
+          # push. Without it, a push to dev is compared with main and every
+          # filter matches. Ignored on pull requests.
+          base: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
           filters: |
             frontend:
               - 'frontend/**'
