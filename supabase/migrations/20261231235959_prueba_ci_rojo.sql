@@ -1,0 +1,1 @@
+-- Prueba de CI: no aplicar. Esta migración no hace nada y debe descartarse.
