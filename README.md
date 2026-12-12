@@ -62,6 +62,7 @@ El stack usa `postgresql://postgres:postgres@127.0.0.1:54322/postgres`; el seed 
 - `frontend`: lint, `npm test --if-present` y build (incluye typecheck).
 - `backend`: `npm test` y `npm run build`.
 - `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
+- `migrations-prod`: compara las migraciones del repo con las de prod (ver "Verificación de migraciones"). Solo en PRs hacia `main` y pushes a `main`.
 - `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub.
 
 ### Despliegue en `dev` (automático)
@@ -89,9 +90,16 @@ Los servicios de producción siguen en "After CI Checks Pass": Render despliega 
 
 ### Verificación de migraciones
 
-`scripts/check-migrations.sh` compara las versiones de `supabase/migrations/` con las de `supabase_migrations.schema_migrations` de una base remota y falla si difieren. **Todavía no forma parte del pipeline**: hoy se ejecuta a mano.
+`scripts/check-migrations.sh` compara las versiones de `supabase/migrations/` con las de `supabase_migrations.schema_migrations` de una base remota y falla si difieren. En el CI lo ejecuta el job `migrations-prod` contra **prod**, y también se puede ejecutar a mano.
 
-Usa el rol de solo lectura `zentra_migrations_ro` (ver [`supabase/permissions.md`](supabase/permissions.md)) y la URL del pooler de Supabase, que es IPv4 (la conexión directa solo tiene IPv6). La URL llega por la variable de entorno `MIGRATIONS_DB_URL`, nunca como argumento, y el script no la imprime.
+El job corre solo en PRs hacia `main` y en pushes a `main` (en `dev` se omite) y forma parte de `ci-ok`. Falla si prod no tiene una migración del repo, si prod tiene una versión que el repo no tiene, o si no puede leer el historial (conexión, salida inesperada, lista vacía o falta el secreto). Requisitos, a mano en GitHub:
+
+- Environment `migrations-readonly-prod`, sin reglas de aprobación y distinto del que se use para desplegar a prod.
+- Secreto de ese Environment `MIGRATIONS_DB_URL_PROD`: URL del pooler con el rol de solo lectura, `postgresql://zentra_migrations_ro.<ref-prod>:<contraseña>@aws-1-us-east-2.pooler.supabase.com:5432/postgres`.
+
+Consecuencia: al añadir una migración, hay que aplicarla en prod antes de mergear el PR a `main`; si no, el check falla. Los PR de Dependabot no reciben secretos, así que ese job fallaría en ellos.
+
+Ejecución a mano (usa el rol de solo lectura `zentra_migrations_ro`, ver [`supabase/permissions.md`](supabase/permissions.md), y la URL del pooler de Supabase, que es IPv4: la conexión directa solo tiene IPv6). La URL llega por la variable `MIGRATIONS_DB_URL`, nunca como argumento, y el script no la imprime:
 
 ```powershell
 $sec = Read-Host "URL (pooler)" -AsSecureString

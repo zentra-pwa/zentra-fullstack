@@ -137,9 +137,35 @@ jobs:
             echo "::warning::Supabase local stack cleanup reported an error."
           fi
 
+  # Read-only check that production has every migration of the repo and no
+  # unknown one. Only for pull requests to main and pushes to main; dev is out
+  # of scope. The connection URL (Supabase pooler, IPv4, role
+  # zentra_migrations_ro) lives in its own Environment, without approval rules,
+  # so it is never mixed with the one used to deploy.
+  migrations-prod:
+    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: migrations-readonly-prod
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+      # Keep in sync with the database job and with the CLI version that
+      # scripts/check-migrations.sh was tested with.
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Compare the repo migrations with production
+        timeout-minutes: 3
+        env:
+          MIGRATIONS_DB_URL: ${{ secrets.MIGRATIONS_DB_URL_PROD }}
+        run: bash scripts/check-migrations.sh
+
   ci-ok:
     if: always()
-    needs: [changes, frontend, backend, database]
+    needs: [changes, frontend, backend, database, migrations-prod]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs
@@ -148,11 +174,13 @@ jobs:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
+          MIGRATIONS_RESULT: ${{ needs.migrations-prod.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ||
                 ( "$FRONTEND_RESULT" != "success" && "$FRONTEND_RESULT" != "skipped" ) ||
                 ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ||
-                ( "$DATABASE_RESULT" != "success" && "$DATABASE_RESULT" != "skipped" ) ]]; then
+                ( "$DATABASE_RESULT" != "success" && "$DATABASE_RESULT" != "skipped" ) ||
+                ( "$MIGRATIONS_RESULT" != "success" && "$MIGRATIONS_RESULT" != "skipped" ) ]]; then
             echo "CI falló"
             exit 1
           fi
