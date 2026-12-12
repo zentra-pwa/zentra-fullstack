@@ -5,7 +5,7 @@ name: CD
 # (deploy.yml). Pull requests are covered by ci.yml alone.
 on:
   push:
-    branches: [dev, main]
+    branches: [dev, main, ci/separar-ci-cd]
 
 # No top-level concurrency: ci.yml defines its own, and a called workflow sees
 # the caller's name in github.workflow, so repeating it here would clash.
