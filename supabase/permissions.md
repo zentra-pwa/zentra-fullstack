@@ -139,3 +139,26 @@ interactive prompt, sourced from the approved development/prod secret manager.
 Do not pass it in SQL, a command-line argument, a checked-in file, or logs.
 Configure the backend's connection credential through its existing secret
 management mechanism.
+
+## Migration history reader role
+
+`zentra_migrations_ro` is created by
+`20261212000000_create_migrations_reader_role.sql`. It exists only so that
+`scripts/check-migrations.sh` can compare the migration history of an
+environment with `supabase/migrations` without write access.
+
+- It can log in and connect to `postgres`, has `USAGE` on the
+  `supabase_migrations` schema and `SELECT` on
+  `supabase_migrations.schema_migrations`. It has no other privileges, no
+  `BYPASSRLS`, and no role memberships (the migration fails otherwise).
+- `default_transaction_read_only = on` is set on the role as a second barrier.
+- It cannot read application tables such as `public.usuario`.
+- It is not used by the backend, which keeps connecting as `zentra_app`.
+
+Like `zentra_app`, it has no password in the migration. Provision it per
+environment after applying the migration, with the same restrictions as above
+(the value comes from the secret manager, never from SQL text, arguments,
+checked-in files, or logs). The password must be alphanumeric. When connecting
+through the Supabase pooler the user is `zentra_migrations_ro.<project-ref>`.
+Verify the grants with `has_table_privilege` and `has_schema_privilege`; do not
+run test writes against production.

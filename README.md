@@ -87,6 +87,23 @@ Limitación conocida de `verify`: si alguien despliega a mano en el servicio de 
 
 Los servicios de producción siguen en "After CI Checks Pass": Render despliega solo después de que pasan los checks del CI. No hay hooks ni secretos de producción. La comprobación posterior es manual: `.github/workflows/post-deploy.yml` se lanza con `workflow_dispatch`, eligiendo la rama `main` (o `dev`); no forma parte de `ci-ok`. Espera `/api/health`, `/version.json` y la raíz por la URL del frontend, y necesita la variable `FRONTEND_URL_PROD`.
 
+### Verificación de migraciones
+
+`scripts/check-migrations.sh` compara las versiones de `supabase/migrations/` con las de `supabase_migrations.schema_migrations` de una base remota y falla si difieren. **Todavía no forma parte del pipeline**: hoy se ejecuta a mano.
+
+Usa el rol de solo lectura `zentra_migrations_ro` (ver [`supabase/permissions.md`](supabase/permissions.md)) y la URL del pooler de Supabase, que es IPv4 (la conexión directa solo tiene IPv6). La URL llega por la variable de entorno `MIGRATIONS_DB_URL`, nunca como argumento, y el script no la imprime.
+
+```powershell
+$sec = Read-Host "URL (pooler)" -AsSecureString
+$env:MIGRATIONS_DB_URL = [System.Net.NetworkCredential]::new('', $sec).Password
+bash scripts/check-migrations.sh
+Remove-Item Env:MIGRATIONS_DB_URL
+```
+
+Códigos de salida: `0` sincronizado; `1` hay migraciones del repo que la base remota no tiene; `2` la base remota tiene versiones que el repo no; `3` ambos; `4` no se pudo leer el historial remoto (conexión, salida inesperada o lista vacía); `5` entrada inválida (nombre de migración mal formado, versión repetida o falta la URL).
+
+Las pruebas del script se ejecutan con `bash scripts/check-migrations.test.sh` (no necesitan base de datos; los casos con la CLI real se omiten si el stack local no está corriendo). El parseo depende del formato JSON de la CLI 3.5.0: si se actualiza la CLI, hay que repetir las pruebas.
+
 ### Configuración de los servicios en Render
 
 - `NODE_VERSION=22.22.0`.
