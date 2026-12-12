@@ -1,0 +1,59 @@
+name: CD
+
+# Pushes to dev and main: run the CI (ci.yml, as a reusable workflow) and, only
+# if it passed, deploy through the Render Deploy Hooks and verify the result
+# (deploy.yml). Pull requests are covered by ci.yml alone.
+on:
+  push:
+    branches: [dev, main]
+
+# No top-level concurrency: ci.yml defines its own, and a called workflow sees
+# the caller's name in github.workflow, so repeating it here would clash.
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    # The called workflow cannot ask for more token permissions than this job
+    # grants. ci.yml needs pull-requests: read for paths-filter on pull requests.
+    permissions:
+      contents: read
+      pull-requests: read
+    uses: ./.github/workflows/ci.yml
+    # Passed by name (not "inherit") so ci.yml does not receive the Render hooks.
+    secrets:
+      MIGRATIONS_DB_URL_PROD: ${{ secrets.MIGRATIONS_DB_URL_PROD }}
+
+  # Render auto-deploy is Off for dev; the deploy is triggered here, only after
+  # the CI passed.
+  deploy-dev:
+    needs: ci
+    # !cancelled() replaces the implicit success(), which skips this job when
+    # any ancestor was skipped.
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      name: dev
+      expected-app-env: dev
+      frontend-url: ${{ vars.FRONTEND_URL_DEV }}
+    secrets:
+      HOOK_BACKEND: ${{ secrets.RENDER_HOOK_BACKEND_DEV }}
+      HOOK_FRONTEND: ${{ secrets.RENDER_HOOK_FRONTEND_DEV }}
+
+  # Render auto-deploy is Off for production. The gate is the PR to main (review,
+  # ci-ok and the migrations check); the deploy runs automatically on the push,
+  # with no manual approval. The Environment only scopes the hook secrets to main.
+  deploy-prod:
+    needs: ci
+    if: ${{ !cancelled() && needs.ci.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+    uses: ./.github/workflows/deploy.yml
+    with:
+      name: prod
+      environment: production
+      expected-app-env: production
+      frontend-url: ${{ vars.FRONTEND_URL_PROD }}
+    # Environment secrets are passed by name; the called job that sets
+    # "environment" receives the Environment's value.
+    secrets:
+      HOOK_BACKEND: ${{ secrets.RENDER_HOOK_BACKEND_PROD }}
+      HOOK_FRONTEND: ${{ secrets.RENDER_HOOK_FRONTEND_PROD }}
