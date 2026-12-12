@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite'
 
-// Emite /version.json con el commit desplegado para que el CI post-deploy
-// pueda comprobar qué versión sirve el frontend.
+// Emite /version.json con el commit desplegado para que el job verify de
+// deploy.yml pueda comprobar qué versión sirve el frontend.
 export function versionPlugin(commit: string | undefined): Plugin {
   return {
     name: 'zentra-version',
