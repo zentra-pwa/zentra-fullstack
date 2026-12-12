@@ -84,9 +84,16 @@ En los pushes a `dev`, el filtro de rutas compara contra el commit anterior de l
 
 Limitación conocida de `verify`: si alguien despliega a mano en el servicio de dev un commit de otra rama que descienda del SHA del run, `verify` lo daría por bueno. Es un caso raro y aceptado en `dev`.
 
-### Producción (sin cambios)
+### Producción
 
-Los servicios de producción siguen en "After CI Checks Pass": Render despliega solo después de que pasan los checks del CI. No hay hooks ni secretos de producción. La comprobación posterior es manual: `.github/workflows/post-deploy.yml` se lanza con `workflow_dispatch`, eligiendo la rama `main` (o `dev`); no forma parte de `ci-ok`. Espera `/api/health`, `/version.json` y la raíz por la URL del frontend, y necesita la variable `FRONTEND_URL_PROD`.
+Un push a `main` sigue el flujo `ci-ok → deploy-prod → verify-prod`, dentro de `ci.yml`. Ambos jobs se omiten en PRs y en `dev`, y no forman parte de `ci-ok`. Son una copia de `deploy` y `verify` de dev con estas diferencias: usan `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`, la variable `FRONTEND_URL_PROD`, exigen `app_env=production` y su `concurrency` es `deploy-prod` (sin cancelar deploys en curso).
+
+- **Sin aprobación manual.** La puerta de producción es el PR a `main`: 1 aprobación, `ci-ok` y la verificación de migraciones (`migrations-prod`). Después, el deploy es automático.
+- Solo `deploy-prod` declara `environment: production`. Ese Environment está restringido a la rama `main` y no tiene reviewers ni wait timer; sirve para que solo `main` pueda leer los secretos de los hooks. `verify-prod` no lo usa porque no necesita secretos.
+- Secretos de GitHub (en el Environment `production`): `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`. Variable de repositorio: `FRONTEND_URL_PROD`, sin barra final.
+- En Render, los dos servicios de producción con auto-deploy en **Off**. Si se activa, cada merge desplegaría dos veces y `verify-prod` podría bloquearse esperando checks.
+- `.github/workflows/post-deploy.yml` sigue disponible como comprobación manual (`workflow_dispatch`) y no forma parte de `ci-ok`.
+- Fuera de alcance: rollback automático o manual. Para volver atrás hay que redesplegar un commit anterior desde Render.
 
 ### Verificación de migraciones
 
