@@ -1,24 +1,53 @@
 import 'dotenv/config'
-import express from 'express'
-import { pool } from './db'
+import { createApp } from './app'
+import { KyselyAuthRepository } from './repositories/auth.repository'
+import { DefaultAuthService } from './services/auth.service'
+import { DefaultSessionsService } from './services/sessions.service'
+import { createAuthenticateMiddleware } from './middleware/authenticate'
+import { getAccessTokenSecret } from './security/access-tokens'
+import { db, pool } from './db'
+import { KyselyAccountRepository } from './repositories/account.repository'
+import { DefaultAccountService } from './services/account.service'
+import { createResendEmailSenderFromEnv } from './email/resend-email'
+import { resolveAppEnv } from './config/app-env'
 
-const app = express()
 const PORT = process.env.PORT ?? 3000
+const { appEnv: APP_ENV, secureCookies: SECURE_COOKIES } = resolveAppEnv(process.env.APP_ENV)
+const accessTokenSecret = getAccessTokenSecret()
+const frontendOriginValue = process.env.FRONTEND_ORIGIN
 
-app.use(express.json())
+if (!frontendOriginValue) {
+  throw new Error('FRONTEND_ORIGIN is required.')
+}
 
-app.get('/api/health', async (_req, res) => {
-  try {
+const parsedFrontendOrigin = new URL(frontendOriginValue)
+if (parsedFrontendOrigin.origin !== frontendOriginValue) {
+  throw new Error('FRONTEND_ORIGIN must be an origin without a path.')
+}
+
+const authRepository = new KyselyAuthRepository(db)
+const authService = new DefaultAuthService(authRepository, accessTokenSecret)
+const sessionsService = new DefaultSessionsService(authRepository)
+const accountRepository = new KyselyAccountRepository(db)
+const accountService = new DefaultAccountService(
+  accountRepository,
+  createResendEmailSenderFromEnv(),
+  frontendOriginValue,
+)
+const authenticate = createAuthenticateMiddleware(authRepository, accessTokenSecret)
+
+const app = createApp({
+  accountService,
+  appEnv: APP_ENV,
+  authService,
+  authenticate,
+  checkDatabase: async () => {
     await pool.query('select 1')
-    res.json({
-      status: 'ok',
-      app_env: process.env.APP_ENV ?? 'local',
-      db: true,
-    })
-  } catch (error) {
-    console.error('Database health check failed:', error)
-    res.status(503).json({ status: 'error', db: false })
-  }
+  },
+  commit: process.env.RENDER_GIT_COMMIT || undefined,
+  frontendOrigin: frontendOriginValue,
+  secureCookies: SECURE_COOKIES,
+  sessionsService,
 })
 
 const server = app.listen(PORT, () => {

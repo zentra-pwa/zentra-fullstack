@@ -18,8 +18,11 @@ jobs:
   changes:
     runs-on: ubuntu-latest
     outputs:
-      frontend: ${{ steps.filter.outputs.frontend }}
-      backend: ${{ steps.filter.outputs.backend }}
+      # A push whose "before" is all zeros (new branch) has nothing to compare
+      # against, so every area is treated as changed.
+      frontend: ${{ steps.filter.outputs.frontend == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
+      backend: ${{ steps.filter.outputs.backend == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
+      supabase: ${{ steps.filter.outputs.supabase == 'true' || (github.event_name == 'push' && github.event.before == '0000000000000000000000000000000000000000') }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -27,12 +30,21 @@ jobs:
       - uses: dorny/paths-filter@v3
         id: filter
         with:
+          # On pushes, compare with the commit the branch pointed to before the
+          # push. Without it, a push to dev is compared with main and every
+          # filter matches. Ignored on pull requests.
+          base: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
           filters: |
             frontend:
               - 'frontend/**'
+              - '.nvmrc'
               - '.github/workflows/ci.yml'
             backend:
               - 'backend/**'
+              - '.nvmrc'
+              - '.github/workflows/ci.yml'
+            supabase:
+              - 'supabase/**'
               - '.github/workflows/ci.yml'
 
   frontend:
@@ -47,7 +59,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: frontend/package-lock.json
       - run: npm ci
@@ -67,17 +79,67 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 20
+          node-version-file: .nvmrc
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - run: npm ci
-      - run: npm run lint --if-present
-      - run: npm test --if-present
+      - run: npm test
       - run: npm run build
+
+  # Migration tests and backend integration tests share one disposable
+  # Supabase stack, so it is started and stopped only once.
+  database:
+    needs: changes
+    if: needs.changes.outputs.backend == 'true' || needs.changes.outputs.supabase == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.5.0
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+      - name: Start disposable local Supabase stack
+        shell: bash
+        run: |
+          if ! supabase start \
+            --exclude gotrue,realtime,storage-api,imgproxy,kong,mailpit,postgrest,postgres-meta,studio,edge-runtime,logflare,vector,supavisor \
+            > "$RUNNER_TEMP/supabase-start.log" 2>&1; then
+            echo "::error::Supabase local startup or migration/seed failed. CLI output was suppressed to avoid logging generated credentials."
+            exit 1
+          fi
+          echo "Supabase local stack started; CLI output was suppressed."
+      - name: Run database migration tests
+        run: supabase test db supabase/tests/database
+      - name: Typecheck integration tests
+        working-directory: backend
+        run: npm run typecheck:integration
+      - name: Verify db-types.ts matches the migrations
+        working-directory: backend
+        env:
+          DB_TYPES_CHECK_URL: postgresql://postgres:postgres@127.0.0.1:54322/postgres
+        run: npm run db:types:check
+      - name: Run backend integration tests
+        working-directory: backend
+        run: npm run test:integration
+      - name: Stop disposable Supabase stack
+        if: always()
+        shell: bash
+        run: |
+          if ! supabase stop --no-backup > "$RUNNER_TEMP/supabase-stop.log" 2>&1; then
+            echo "::warning::Supabase local stack cleanup reported an error."
+          fi
 
   ci-ok:
     if: always()
-    needs: [changes, frontend, backend]
+    needs: [changes, frontend, backend, database]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs
@@ -85,10 +147,175 @@ jobs:
           CHANGES_RESULT: ${{ needs.changes.result }}
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
+          DATABASE_RESULT: ${{ needs.database.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ||
                 ( "$FRONTEND_RESULT" != "success" && "$FRONTEND_RESULT" != "skipped" ) ||
-                ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ]]; then
+                ( "$BACKEND_RESULT" != "success" && "$BACKEND_RESULT" != "skipped" ) ||
+                ( "$DATABASE_RESULT" != "success" && "$DATABASE_RESULT" != "skipped" ) ]]; then
             echo "CI falló"
             exit 1
           fi
+
+  # Render auto-deploy is Off for dev; the deploy is triggered here, only after
+  # ci-ok passed, through the services' Deploy Hooks.
+  deploy:
+    needs: ci-ok
+    # !cancelled() replaces the implicit success(), which skips this job when
+    # any ancestor (frontend/backend/database) was skipped by the path filter.
+    if: ${{ !cancelled() && needs.ci-ok.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    concurrency:
+      group: deploy-dev
+      cancel-in-progress: false
+    env:
+      HOOK_BACKEND: ${{ secrets.RENDER_HOOK_BACKEND_DEV }}
+      HOOK_FRONTEND: ${{ secrets.RENDER_HOOK_FRONTEND_DEV }}
+      DEPLOY_SHA: ${{ github.sha }}
+    steps:
+      - name: Trigger the Render deploy hooks (dev)
+        shell: bash
+        run: |
+          # The hook URLs are secrets: never echo them and silence curl's stderr.
+          missing=0
+          [ -n "$HOOK_BACKEND" ] || { echo "::error::Missing secret RENDER_HOOK_BACKEND_DEV."; missing=1; }
+          [ -n "$HOOK_FRONTEND" ] || { echo "::error::Missing secret RENDER_HOOK_FRONTEND_DEV."; missing=1; }
+          [ "$missing" = 0 ] || exit 1
+
+          trigger() {
+            local label="$1" secret_name="$2" url="$3" status rc=0
+            case "$url" in
+              *\?*) ;;
+              *) echo "::error::$secret_name does not look like a Render deploy hook URL (expected '?key=...')."; return 1 ;;
+            esac
+            # No retries: repeating a deploy POST could queue duplicate deploys.
+            status="$(curl -sS --connect-timeout 10 --max-time 30 -X POST -o /dev/null -w '%{http_code}' "${url}&ref=${DEPLOY_SHA}" 2>/dev/null)" || rc=$?
+            if [ "$rc" != 0 ]; then
+              echo "::error::$label: curl failed with exit code $rc (6 = DNS, 7 = connection refused, 28 = timeout). Check Render's status and the hook."
+              return 1
+            fi
+            case "$status" in
+              200) echo "$label: deploy of $DEPLOY_SHA accepted by Render." ;;
+              404) echo "::error::$label: Render answered 404. The commit $DEPLOY_SHA was not found by the service (is it in the connected repository and branch?)."; return 1 ;;
+              401) echo "::error::$label: Render answered 401. The hook is wrong or was regenerated; update $secret_name."; return 1 ;;
+              *) echo "::error::$label: unexpected response '${status:-no response}' from Render."; return 1 ;;
+            esac
+          }
+
+          failed=0
+          trigger "backend" RENDER_HOOK_BACKEND_DEV "$HOOK_BACKEND" || failed=1
+          trigger "frontend" RENDER_HOOK_FRONTEND_DEV "$HOOK_FRONTEND" || failed=1
+          exit "$failed"
+
+  # Render answering 200 to the hook only means the deploy was accepted. This
+  # job waits until the running backend and frontend report this commit (or a
+  # newer one that contains it).
+  verify:
+    needs: deploy
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/dev' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    env:
+      FRONTEND_URL: ${{ vars.FRONTEND_URL_DEV }}
+      EXPECTED_APP_ENV: dev
+      EXPECTED_SHA: ${{ github.sha }}
+      GH_TOKEN: ${{ github.token }}
+      VERIFY_TIMEOUT_SECONDS: 900
+      POLL_INTERVAL_SECONDS: 15
+    steps:
+      - name: Require the frontend URL variable
+        run: |
+          if [ -z "$FRONTEND_URL" ]; then
+            echo "::error::Missing repository variable FRONTEND_URL_DEV."
+            exit 1
+          fi
+
+      - name: Wait for the backend and the frontend to run this commit
+        shell: bash
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+
+          # Accept the run's SHA or a descendant of it (a newer push already
+          # deployed). Never accept based only on dev having moved on: that
+          # would turn green even if this deploy never happened.
+          accepted() {
+            local deployed="$1" status
+            [[ "$deployed" =~ ^[0-9a-f]{40}$ ]] || return 1
+            [ "$deployed" = "$EXPECTED_SHA" ] && return 0
+            status="$(gh api "repos/$GITHUB_REPOSITORY/compare/$EXPECTED_SHA...$deployed" --jq .status 2>/dev/null)" || return 1
+            case "$status" in
+              identical | ahead)
+                echo "::notice::A newer commit ($deployed) is already deployed and includes $EXPECTED_SHA."
+                return 0
+                ;;
+            esac
+            return 1
+          }
+
+          backend_ok=0
+          frontend_ok=0
+          backend_commit=""
+          frontend_commit=""
+          deadline=$((SECONDS + VERIFY_TIMEOUT_SECONDS))
+          attempt=0
+
+          while [ "$SECONDS" -lt "$deadline" ]; do
+            attempt=$((attempt + 1))
+
+            if [ "$backend_ok" = 0 ]; then
+              body="$(curl -sS --connect-timeout 10 --max-time 20 "$FRONTEND_URL/api/health" 2>/dev/null || true)"
+              backend_commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+              app_env="$(printf '%s' "$body" | jq -r '.app_env // empty' 2>/dev/null || true)"
+              if [ -n "$backend_commit" ] && accepted "$backend_commit"; then
+                if [ "$app_env" != "$EXPECTED_APP_ENV" ]; then
+                  echo "::error::Backend runs the expected commit but /api/health reports app_env='${app_env:-<none>}', expected '$EXPECTED_APP_ENV'. Check APP_ENV in the Render dev backend."
+                  exit 1
+                fi
+                backend_ok=1
+              fi
+            fi
+
+            if [ "$frontend_ok" = 0 ]; then
+              body="$(curl -sS --connect-timeout 10 --max-time 20 -H 'Cache-Control: no-cache' "$FRONTEND_URL/version.json?t=$(date +%s)" 2>/dev/null || true)"
+              frontend_commit="$(printf '%s' "$body" | jq -r '.commit // empty' 2>/dev/null || true)"
+              if [ -n "$frontend_commit" ] && accepted "$frontend_commit"; then
+                frontend_ok=1
+              fi
+            fi
+
+            echo "attempt $attempt: backend ok=$backend_ok commit='${backend_commit:-<none>}' | frontend ok=$frontend_ok commit='${frontend_commit:-<none>}'"
+
+            if [ "$backend_ok" = 1 ] && [ "$frontend_ok" = 1 ]; then
+              echo "Backend and frontend are running $EXPECTED_SHA (or a newer commit that contains it)."
+              exit 0
+            fi
+            sleep "$POLL_INTERVAL_SECONDS"
+          done
+
+          if [ "$backend_ok" = 0 ]; then
+            echo "::error::Backend check failed: /api/health did not report $EXPECTED_SHA within $((VERIFY_TIMEOUT_SECONDS / 60)) minutes (last commit: '${backend_commit:-<none>}'). Empty means an old backend or RENDER_GIT_COMMIT missing; otherwise check the backend deploy in Render."
+          fi
+          if [ "$frontend_ok" = 0 ]; then
+            echo "::error::Frontend check failed: /version.json did not report $EXPECTED_SHA within $((VERIFY_TIMEOUT_SECONDS / 60)) minutes (last commit: '${frontend_commit:-<none>}'). Empty means RENDER_GIT_COMMIT was not available in the static site build; otherwise check the frontend deploy in Render."
+          fi
+          exit 1
+
+      - name: Check the frontend serves the app
+        shell: bash
+        run: |
+          FRONTEND_URL="${FRONTEND_URL%/}"
+          for attempt in $(seq 1 10); do
+            status="$(curl -sS --connect-timeout 10 --max-time 20 -o page.html -w '%{http_code}' "$FRONTEND_URL/" 2>/dev/null || true)"
+            if [ "$status" = "200" ] && grep -q 'id="root"' page.html; then
+              echo "Frontend responded 200 and contains the app container."
+              exit 0
+            fi
+            echo "attempt $attempt/10: status='${status:-<none>}'"
+            sleep "$POLL_INTERVAL_SECONDS"
+          done
+          echo "::error::Frontend root check failed: expected HTTP 200 with id=\"root\"."
+          exit 1
