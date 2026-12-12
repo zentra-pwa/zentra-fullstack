@@ -57,19 +57,47 @@ El stack usa `postgresql://postgres:postgres@127.0.0.1:54322/postgres`; el seed 
 
 ## CI y despliegue
 
-`.github/workflows/ci.yml` corre en PRs y pushes a `dev` y `main`, y solo ejecuta los jobs de las áreas que cambiaron (`frontend/`, `backend/`, `supabase/`, `.nvmrc` o el propio workflow):
+Tres workflows separan la integración (CI) del despliegue (CD):
+
+- `.github/workflows/ci.yml` corre en PRs hacia `dev` y `main`, y también como workflow reutilizable (`workflow_call`) llamado por `cd.yml`. Solo ejecuta los jobs de las áreas que cambiaron (`frontend/`, `backend/`, `supabase/`, `.nvmrc` o el propio `ci.yml`).
+- `.github/workflows/cd.yml` corre en pushes a `dev` y `main`. Su job `ci` llama a `ci.yml` y, si termina en `success`, el job `deploy-dev` (en `dev`) o `deploy-prod` (en `main`) llama a `deploy.yml`. `ci.yml` ya no se dispara por `push`: así el CI no corre dos veces.
+- `.github/workflows/deploy.yml` es el workflow reutilizable de despliegue, común a `dev` y producción. Tiene dos jobs, `deploy` (dispara los Deploy Hooks de Render) y `verify` (comprueba el resultado). En los checks aparecen como `deploy-dev / deploy`, `deploy-dev / verify`, `deploy-prod / deploy` y `deploy-prod / verify`.
+
+Jobs de `ci.yml`:
 
 - `frontend`: lint, `npm test --if-present` y build (incluye typecheck).
 - `backend`: `npm test` y `npm run build`.
 - `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
 - `migrations-prod`: compara las migraciones del repo con las de prod (ver "Verificación de migraciones"). Solo en PRs hacia `main` y pushes a `main`.
-- `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub.
+- `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub. En los PRs se llama `ci-ok`; en los pushes aparece dentro de `cd.yml` como `ci / ci-ok` (comprobado en una corrida real), y no es el check requerido.
+
+Los jobs `changes` y `ci-ok` tienen `timeout-minutes` de 5 y 2 (en la práctica tardan menos de 15 s y 3 s).
+
+Notas del llamado desde `cd.yml`:
+
+- El secreto `MIGRATIONS_DB_URL_PROD` es un secreto del Environment `migrations-readonly-prod`. `cd.yml` lo pasa por nombre (no usa `secrets: inherit`); si el llamador no lo pasara, el job lo recibiría vacío y `check-migrations.sh` fallaría con el código 5.
+- `ci.yml` pide `pull-requests: read` (lo usa `paths-filter` en PRs), así que el job `ci` de `cd.yml` debe concederlo: un workflow llamado no puede pedir más permisos que el llamador.
+- `cd.yml` no define `concurrency` de workflow: un workflow llamado ve el nombre del llamador en `github.workflow`, y repetir el mismo grupo cancelaría al llamador.
+
+### Workflow `deploy.yml`
+
+Recibe estas entradas desde `cd.yml`:
+
+| Entrada | `dev` | `prod` |
+|---|---|---|
+| `name` | `dev` | `prod` |
+| `environment` | vacío | `production` |
+| `expected-app-env` | `dev` | `production` |
+| `frontend-url` | `vars.FRONTEND_URL_DEV` | `vars.FRONTEND_URL_PROD` |
+| secretos `HOOK_BACKEND` / `HOOK_FRONTEND` | `RENDER_HOOK_*_DEV` | `RENDER_HOOK_*_PROD` |
+
+Los secretos se pasan por nombre (no `inherit`). El Environment se declara en el job `deploy` del workflow llamado, porque el job que llama no puede usar la clave `environment`. El grupo de `concurrency` es `deploy-<name>` (`deploy-dev` y `deploy-prod`) y no cancela deploys en curso.
 
 ### Despliegue en `dev` (automático)
 
-Un push a `dev` sigue el flujo `ci-ok → deploy → verify`, dentro de `ci.yml`. Los jobs `deploy` y `verify` se omiten en PRs y en `main`.
+Un push a `dev` sigue el flujo `ci → deploy-dev` (`deploy` y `verify`), dentro de `cd.yml`. `deploy-dev` no corre en `main` ni en PRs (los PRs ni siquiera ejecutan `cd.yml`).
 
-- `deploy`: solo corre si `ci-ok` terminó en `success`. Llama con `POST` a los Deploy Hooks de Render del backend y del frontend de dev, añadiendo `&ref=<SHA del push>` para desplegar ese commit. Falla con un mensaje claro si falta un secreto o si Render responde 404 (el commit no existe), 401 (hook incorrecto o regenerado) u otro código. Un 200 solo significa que Render aceptó la orden. No reintenta, para no encolar deploys duplicados, y nunca imprime las URLs de los hooks. Su `concurrency` (`deploy-dev`) no cancela deploys en curso.
+- `deploy`: solo corre si el job `ci` terminó en `success`. Llama con `POST` a los Deploy Hooks de Render del backend y del frontend de dev, añadiendo `&ref=<SHA del push>` para desplegar ese commit. Falla con un mensaje claro si falta un secreto o si Render responde 404 (el commit no existe), 401 (hook incorrecto o regenerado) u otro código. Un 200 solo significa que Render aceptó la orden. No reintenta, para no encolar deploys duplicados, y nunca imprime las URLs de los hooks.
 - `verify`: espera, hasta 15 minutos compartidos y consultando cada 15 s, a que `/api/health` (backend) y `/version.json` (frontend, generado en el build con `RENDER_GIT_COMMIT`) devuelvan el SHA del push, o un commit posterior que lo contenga (se comprueba con la API `compare` de GitHub; en ese caso pasa con un aviso). Exige `app_env=dev` y que la raíz responda 200 con `id="root"`. Todo se consulta por la URL del frontend, que reenvía `/api` al backend.
 
 Requisitos (se configuran a mano):
@@ -86,13 +114,12 @@ Limitación conocida de `verify`: si alguien despliega a mano en el servicio de 
 
 ### Producción
 
-Un push a `main` sigue el flujo `ci-ok → deploy-prod → verify-prod`, dentro de `ci.yml`. Ambos jobs se omiten en PRs y en `dev`, y no forman parte de `ci-ok`. Son una copia de `deploy` y `verify` de dev con estas diferencias: usan `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`, la variable `FRONTEND_URL_PROD`, exigen `app_env=production` y su `concurrency` es `deploy-prod` (sin cancelar deploys en curso).
+Un push a `main` sigue el flujo `ci → deploy-prod` (`deploy` y `verify`), dentro de `cd.yml`. `deploy-prod` no corre en `dev` ni en PRs, y no forma parte de `ci-ok`. Usa el mismo `deploy.yml` que `dev` con estas diferencias: `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`, la variable `FRONTEND_URL_PROD`, `app_env=production` y el Environment `production`.
 
 - **Sin aprobación manual.** La puerta de producción es el PR a `main`: 1 aprobación, `ci-ok` y la verificación de migraciones (`migrations-prod`). Después, el deploy es automático.
-- Solo `deploy-prod` declara `environment: production`. Ese Environment está restringido a la rama `main` y no tiene reviewers ni wait timer; sirve para que solo `main` pueda leer los secretos de los hooks. `verify-prod` no lo usa porque no necesita secretos.
+- Solo el job `deploy` de `deploy.yml` usa `environment: production` (solo cuando la entrada `environment` no está vacía). Ese Environment está restringido a la rama `main` y no tiene reviewers ni wait timer; sirve para que solo `main` pueda leer los secretos de los hooks. `verify` no lo usa porque no necesita secretos.
 - Secretos de GitHub (en el Environment `production`): `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`. Variable de repositorio: `FRONTEND_URL_PROD`, sin barra final.
-- En Render, los dos servicios de producción con auto-deploy en **Off**. Si se activa, cada merge desplegaría dos veces y `verify-prod` podría bloquearse esperando checks.
-- `.github/workflows/post-deploy.yml` sigue disponible como comprobación manual (`workflow_dispatch`) y no forma parte de `ci-ok`.
+- En Render, los dos servicios de producción con auto-deploy en **Off**. Si se activa, cada merge desplegaría dos veces y `verify` podría bloquearse esperando checks.
 - Fuera de alcance: rollback automático o manual. Para volver atrás hay que redesplegar un commit anterior desde Render.
 
 ### Verificación de migraciones
