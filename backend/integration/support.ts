@@ -1,4 +1,7 @@
 import { randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { parse } from 'dotenv'
 import { Kysely, PostgresDialect } from 'kysely'
 import { Pool } from 'pg'
 import type { DB, EstadoEmpleado, RolUsuario } from '../src/db-types'
@@ -7,7 +10,21 @@ import type { DB, EstadoEmpleado, RolUsuario } from '../src/db-types'
 const ADMIN_URL =
   process.env.INTEGRATION_ADMIN_DATABASE_URL ??
   'postgresql://postgres:postgres@127.0.0.1:54322/postgres'
-const APP_PASSWORD = 'integration-only-zentra-app'
+const FALLBACK_APP_PASSWORD = 'integration-only-zentra-app'
+
+// Reuses the developer's PASSWORD_ROLE_DB so the local role keeps the same password after a run.
+// Only that key is read from backend/.env: loading its DATABASE_URL would point at a remote database.
+function resolveAppPassword(): string {
+  if (process.env.PASSWORD_ROLE_DB) return process.env.PASSWORD_ROLE_DB
+  const envFile = path.resolve(__dirname, '..', '.env')
+  if (existsSync(envFile)) {
+    const fromFile = parse(readFileSync(envFile)).PASSWORD_ROLE_DB
+    if (fromFile) return fromFile
+  }
+  return FALLBACK_APP_PASSWORD
+}
+
+const APP_PASSWORD = resolveAppPassword()
 
 const LOCAL_HOSTS = ['localhost', '127.0.0.1', '::1', '[::1]']
 
@@ -72,7 +89,11 @@ export async function connectIntegrationDb(): Promise<IntegrationDb> {
   }
 
   // The migrations create zentra_app without a password.
-  await admin.pool.query(`ALTER ROLE zentra_app PASSWORD '${APP_PASSWORD}'`)
+  const { rows } = await admin.pool.query<{ statement: string }>(
+    "SELECT format('ALTER ROLE zentra_app PASSWORD %L', $1::text) AS statement",
+    [APP_PASSWORD],
+  )
+  await admin.pool.query(rows[0].statement)
 
   const appUrl = new URL(adminUrl)
   appUrl.username = 'zentra_app'
