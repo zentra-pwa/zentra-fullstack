@@ -69,7 +69,7 @@ Jobs de `ci.yml`:
 - `backend`: `npm test` y `npm run build`.
 - `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
 - `migrations-prod`: compara las migraciones del repo con las de prod (ver "Verificación de migraciones"). Solo en PRs hacia `main` y pushes a `main`.
-- `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub. En los PRs se llama `ci-ok`; en los pushes aparece dentro de `cd.yml` como `ci / ci-ok`, y no es el check requerido.
+- `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub. En los PRs se llama `ci-ok`; en los pushes aparece dentro de `cd.yml` como `ci / ci-ok` (comprobado en una corrida real), y no es el check requerido.
 
 Los jobs `changes` y `ci-ok` tienen `timeout-minutes` de 5 y 2 (en la práctica tardan menos de 15 s y 3 s).
 
