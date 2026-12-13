@@ -1,8 +1,6 @@
 import { useState } from 'react'
 import { AccountActionPage } from './AccountActionPage'
-import heroImg from './assets/hero.png'
-import reactLogo from './assets/react.svg'
-import viteLogo from './assets/vite.svg'
+import isoTipo from './assets/isotipo-on-primary.svg'
 import './App.css'
 
 function App() {
@@ -20,9 +18,7 @@ function App() {
     <>
       <section id="center">
         <div className="hero">
-          <img src={heroImg} className="base" width="170" height="179" alt="" />
-          <img src={reactLogo} className="framework" alt="React logo" />
-          <img src={viteLogo} className="vite" alt="Vite logo" />
+          <img src={isoTipo} className="vite" alt="Vite logo" />
         </div>
         <div>
           <h1>Get started</h1>
@@ -51,13 +47,13 @@ function App() {
           <ul>
             <li>
               <a href="https://vite.dev/" target="_blank">
-                <img className="logo" src={viteLogo} alt="" />
+                <img className="logo" src={isoTipo} alt="" />
                 Explore Vite
               </a>
             </li>
             <li>
               <a href="https://react.dev/" target="_blank">
-                <img className="button-icon" src={reactLogo} alt="" />
+                <img className="button-icon" src={isoTipo} alt="" />
                 Learn more
               </a>
             </li>
