@@ -1,6 +1,7 @@
 import { useState } from 'react'
 //import { AccountActionPage } from './AccountActionPage'
 import PrimaryButton from './app/components/button/PrimaryButton'
+import CancelButton from './app/components/button/cancel-button'
 
 function App() {
   const [count, setCount] = useState(0)
@@ -16,8 +17,16 @@ function App() {
   return (
     <>
       <div>
-        <PrimaryButton type="submit">Iniciar sesión</PrimaryButton>
+        <div>
+          <PrimaryButton type="submit">Iniciar sesión</PrimaryButton>
+        </div>
+        
+        <div>
+          <CancelButton type="submit">Cancelar</CancelButton>
+
+        </div>
       </div>
+
     </>
   )
 }
