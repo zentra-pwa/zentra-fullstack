@@ -17,7 +17,7 @@
 
   --font-sans: "Stack Sans Text", sans-serif;
 
-  font: 18px/145% var(--sans);
+  font: 18px/145% var(--font-sans);
   letter-spacing: 0.18px;
   color-scheme: light dark;
   color: var(--text);
