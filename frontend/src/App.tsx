@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { AccountActionPage } from './AccountActionPage'
 import PrimaryButton from './app/components/button/PrimaryButton'
 import CancelButton from './app/components/button/cancel-button'
+import  {HeaderNavigationSimpleDemo}  from './app/components/header/header-employee'
 
 function App() {
   
@@ -19,6 +20,7 @@ function App() {
   return (
     <>
       <div>
+        <HeaderNavigationSimpleDemo />
         <div>
           <PrimaryButton type="submit">Iniciar sesión</PrimaryButton>
         </div>
