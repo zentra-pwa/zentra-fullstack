@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AccountActionPage } from './AccountActionPage'
-import PrimaryButton from './app/components-ui/button/PrimaryButton'
-import CancelButton from './app/components-ui/button/cancel-button'
+import PrimaryButton from './app/components/button/PrimaryButton'
+import CancelButton from './app/components/button/cancel-button'
 
 function App() {
   
