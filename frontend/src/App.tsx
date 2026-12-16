@@ -21,26 +21,11 @@ function App() {
     <>
       <div>
         <HeaderNavigationSimpleDemo />
-        <div>
-          <PrimaryButton type="submit">Iniciar sesión</PrimaryButton>
-        </div>
-        
-        <div>
-          <CancelButton type="submit">Cancelar</CancelButton>
-
-        </div>
+       
         
       </div>
 
-      <div> 
-         <button
-          type="button"
-          className="counter"
-          onClick={() => setCount((count) => count + 1)}
-        >
-          Count is {count}
-        </button>
-      </div>
+    
 
     </>
   )

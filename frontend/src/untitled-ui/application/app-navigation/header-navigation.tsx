@@ -1,16 +1,14 @@
 import { type FC, type ReactNode } from "react";
-import { Bell01, LifeBuoy01, SearchLg, Settings01 } from "@untitledui/icons";
+import { Bell01, Settings01 } from "@untitledui/icons";
 import { TabList, Tabs } from "@/untitled-ui/application/tabs/tabs";
-import { BadgeWithDot } from "@/untitled-ui/base/badges/badges";
 import { DropdownAccountButton } from "@/untitled-ui/base/dropdown/dropdown-account-button";
-import { Input } from "@/untitled-ui/base/input/input";
-import { UntitledLogo } from "@/untitled-ui/foundations/logo/untitledui-logo";
 import { cx } from "@/utils/cx";
 import { MobileNavigationHeader } from "./base-components/mobile-header";
 import { NavAccountCard } from "./base-components/nav-account-card";
 import { NavButton } from "./base-components/nav-button";
 import { NavItemBase } from "./base-components/nav-item";
 import { NavList } from "./base-components/nav-list";
+
 
 type NavItem = {
     /** Label text for the nav item. */
@@ -66,27 +64,29 @@ interface HeaderNavigationBaseProps {
     secondaryType?: "buttons" | "tabs";
 }
 
+const NotificationsButton = ({ activeUrl }: { activeUrl?: string }) => {
+    return (
+        <div className="relative">
+            <NavButton
+                current={activeUrl === "/notifications-01"}
+                icon={Bell01}
+                label="Notifications"
+                href="/notifications-01"
+                tooltipPlacement="bottom"
+            />
+
+            {/*CONECTAR CON EL API PARA PONER LA CANTIDAD CORRECTA DE NOTIFICACIONES!!*/}
+            <div className="pointer-events-none absolute -top-0.25 -right-0.25 flex size-3.5 items-center justify-center rounded-full bg-fg-error-primary text-[10px] font-bold text-white">
+                2
+            </div>
+        </div>
+    );
+};
+
 const DefaultActions = ({ activeUrl }: { activeUrl?: string }) => {
     return (
         <>
-            <div className="flex gap-0.5">
-                <NavButton current={activeUrl === "/search"} icon={SearchLg} label="Search" href="/search" tooltipPlacement="bottom" />
-                <NavButton current={activeUrl === "/settings-01"} icon={Settings01} label="Settings" href="/settings-01" tooltipPlacement="bottom" />
-                <div className="relative">
-                    <NavButton
-                        current={activeUrl === "/notifications-01"}
-                        icon={Bell01}
-                        label="Notifications"
-                        href="/notifications-01"
-                        tooltipPlacement="bottom"
-                    />
-
-                    <div className="absolute -top-0.25 -right-0.25 flex size-3.5 items-center justify-center rounded-full bg-fg-error-primary text-[10px] font-bold text-white">
-                        2
-                    </div>
-                </div>
-            </div>
-
+            <NotificationsButton activeUrl={activeUrl} />
             <DropdownAccountButton />
         </>
     );
@@ -98,7 +98,7 @@ export const HeaderNavigationBase = ({
     subItems,
     hideBorder = false,
     actions,
-    centered = false,
+    centered = true,
     secondaryType = "buttons",
 }: HeaderNavigationBaseProps) => {
     const isActive = (item: NavItem) => item.current ?? isItemActive(item.href, activeUrl);
@@ -121,36 +121,26 @@ export const HeaderNavigationBase = ({
 
     return (
         <>
-            <MobileNavigationHeader>
-                <aside className="flex h-full max-w-full flex-col justify-between overflow-auto bg-primary pt-4">
-                    <div className="flex flex-col gap-5 px-4">
-                        <UntitledLogo className="h-6" />
-
-                        <Input size="md" aria-label="Search" placeholder="Search" icon={SearchLg} />
+            <MobileNavigationHeader actions={hasCustomActions ? actions : <NotificationsButton activeUrl={activeUrl} />}>
+                <aside className="nav-zentra flex h-full max-w-full flex-col overflow-auto bg-primary pt-4">
+                    <div className="px-4">
+                        <img src="/imagotipo-header.svg" alt="Zentra" className="h-10" />
                     </div>
 
                     <NavList items={items} />
 
                     <div className="mt-auto flex flex-col gap-3 p-4">
                         <div className="flex flex-col">
-                            <NavItemBase type="link" href="#" icon={LifeBuoy01}>
-                                Support
-                            </NavItemBase>
+                            
                             <NavItemBase
                                 type="link"
                                 href="#"
                                 icon={Settings01}
-                                badge={
-                                    <BadgeWithDot color="success" type="modern" size="sm">
-                                        Online
-                                    </BadgeWithDot>
-                                }
+                                
                             >
                                 Settings
                             </NavItemBase>
-                            <NavItemBase type="link" href="https://www.untitledui.com/" icon={Settings01}>
-                                Open in browser
-                            </NavItemBase>
+                           
                         </div>
 
                         <NavAccountCard />
@@ -158,7 +148,7 @@ export const HeaderNavigationBase = ({
                 </aside>
             </MobileNavigationHeader>
 
-            <header className="max-lg:hidden">
+            <header className="nav-zentra overflow-hidden rounded-b-2xl bg-primary max-lg:hidden">
                 <section
                     className={cx("flex h-16 w-full items-center justify-center bg-primary", (!hideBorder || showSecondaryNav) && "border-b border-secondary")}
                 >
@@ -169,15 +159,15 @@ export const HeaderNavigationBase = ({
                                 href="/"
                                 className="rounded-xs outline-focus-ring focus-visible:outline-2 focus-visible:outline-offset-2"
                             >
-                                <UntitledLogo className="h-6" />
+                                <img src='/imagotipo-header.svg' alt="Zentra" className="h-10" /> 
                             </a>
                         </div>
 
                         <nav>
-                            <ul className="flex items-center gap-0.5">
+                            <ul className="flex items-center gap-8 text-on-primary">
                                 {items.map((item) => (
                                     <li key={item.label}>
-                                        <NavButton current={isActive(item)} href={item.href}>
+                                        <NavButton current={isActive(item)} href={item.href} icon={item.icon}>
                                             {item.label}
                                         </NavButton>
                                     </li>
@@ -213,7 +203,7 @@ export const HeaderNavigationBase = ({
                                     </ul>
                                 </nav>
 
-                                {!centered && <Input shortcut aria-label="Search" placeholder="Search" icon={SearchLg} size="sm" className="max-w-70" />}
+                                        
                             </div>
                         )}
                     </section>

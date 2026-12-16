@@ -1,7 +1,58 @@
 @theme {
+    /* TOKENS DE ZENTRA */
+    --color-primary: #001E37;
+    --color-surface-tint: #46607F;
+    --color-on-primary: #FFFFFF;
+    --color-primary-container: #17334F;
+    --color-on-primary-container: #B6CCE6;
+    --color-secondary: #30536A;
+    --color-on-secondary: #FFFFFF;
+    --color-secondary-container: #496B83;
+    --color-on-secondary-container: #D1EAFF;
+    --color-tertiary: #0C658D;
+    --color-on-tertiary: #FFFFFF;
+    --color-tertiary-container: #87CBF8;
+    --color-on-tertiary-container: #00567A;
+    --color-error: #BA1A1A;
+    --color-on-error: #FFFFFF;
+    --color-error-container: #FFDAD6;
+    --color-on-error-container: #93000A;
+    --color-background: #FAF9FB;
+    --color-on-background: #1A1C1E;
+    --color-surface: #FCF8F8;
+    --color-on-surface: #1C1B1B;
+    --color-surface-variant: #E0E3E5;
+    --color-on-surface-variant: #444749;
+    --color-outline: #747879;
+    --color-outline-variant: #C4C7C9;
+    --color-shadow: #000000;
+    --color-scrim: #000000;
+    --color-inverse-surface: #313030;
+    --color-inverse-on-surface: #F3F0EF;
+    --color-inverse-primary: #AEC9EC;
+    --color-primary-fixed: #D1E4FF;
+    --color-on-primary-fixed: #001D36;
+    --color-primary-fixed-dim: #AEC9EC;
+    --color-on-primary-fixed-variant: #2E4966;
+    --color-secondary-fixed: #C8E6FF;
+    --color-on-secondary-fixed: #001E2E;
+    --color-secondary-fixed-dim: #A8CBE6;
+    --color-on-secondary-fixed-variant: #274A61;
+    --color-tertiary-fixed: #C7E7FF;
+    --color-on-tertiary-fixed: #001E2E;
+    --color-tertiary-fixed-dim: #8ACEFB;
+    --color-on-tertiary-fixed-variant: #004C6C;
+    --color-surface-dim: #DCD9D9;
+    --color-surface-bright: #FCF8F8;
+    --color-surface-container-lowest: #FFFFFF;
+    --color-surface-container-low: #F6F3F2;
+    --color-surface-container: #F0EDED;
+    --color-surface-container-high: #EBE7E7;
+    --color-surface-container-highest: #E5E2E1;
+
     /* FONT FAMILY */
-    --font-body: var(--font-inter, "Inter"), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
-    --font-display: var(--font-inter, "Inter"), -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+    --font-body: "Stack Sans Text", "Segoe UI", sans-serif;
+    --font-display: "Stack Sans Text", "Segoe UI", sans-serif;
     --font-mono: ui-monospace, "Roboto Mono", SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
 
     /* FONT SIZE */
@@ -121,17 +172,17 @@
     --color-alpha-white: rgb(255 255 255);
     --color-alpha-black: rgb(0 0 0);
 
-    --color-brand-50: rgb(249 245 255);
-    --color-brand-100: rgb(244 235 255);
-    --color-brand-200: rgb(233 215 254);
-    --color-brand-300: rgb(214 187 251);
-    --color-brand-400: rgb(182 146 246);
-    --color-brand-500: rgb(158 119 237);
-    --color-brand-600: rgb(127 86 217);
-    --color-brand-700: rgb(105 65 198);
-    --color-brand-800: rgb(83 56 158);
-    --color-brand-900: rgb(66 48 125);
-    --color-brand-950: rgb(44 28 95);
+    --color-brand-50: #F0F6FC;
+    --color-brand-100: #D1E4FF;
+    --color-brand-200: #AEC9EC;
+    --color-brand-300: #8DAACC;
+    --color-brand-400: #6A87A8;
+    --color-brand-500: #46607F;
+    --color-brand-600: #001E37;
+    --color-brand-700: #001930;
+    --color-brand-800: #001427;
+    --color-brand-900: #000F1E;
+    --color-brand-950: #000914;
 
     /* LIGHT MODE VARIABLES */
 
@@ -289,21 +340,21 @@
     --color-utility-amber-700: var(--color-amber-700);
 
     /* TEXT COLORS */
-    --color-text-primary: var(--color-neutral-900);
-    --color-text-tertiary: var(--color-neutral-600);
-    --color-text-error-primary: var(--color-red-600);
+    --color-text-primary: var(--color-on-surface);
+    --color-text-tertiary: var(--color-on-surface-variant);
+    --color-text-error-primary: var(--color-error);
     --color-text-warning-primary: var(--color-yellow-600);
     --color-text-success-primary: var(--color-green-600);
     --color-text-white: var(--color-white);
-    --color-text-secondary: var(--color-neutral-700);
+    --color-text-secondary: var(--color-on-surface-variant);
     --color-text-secondary_hover: var(--color-neutral-800);
     --color-text-tertiary_hover: var(--color-neutral-700);
     --color-text-brand-secondary: var(--color-brand-700);
-    --color-text-placeholder: var(--color-neutral-500);
+    --color-text-placeholder: var(--color-outline);
     --color-text-brand-tertiary: var(--color-brand-600);
     --color-text-editor-icon-fg: var(--color-neutral-400);
     --color-text-editor-icon-fg_active: var(--color-neutral-500);
-    --color-text-quaternary: var(--color-neutral-500);
+    --color-text-quaternary: var(--color-outline);
     --color-text-brand-primary: var(--color-brand-900);
     --color-text-primary_on-brand: var(--color-white);
     --color-text-secondary_on-brand: var(--color-brand-200);
@@ -314,66 +365,68 @@
     --color-text-brand-secondary_hover: var(--color-brand-800);
 
     /* BORDER COLORS */
-    --color-border-primary: var(--color-neutral-300);
-    --color-border-secondary: var(--color-neutral-200);
+    --color-border-primary: var(--color-outline-variant);
+    --color-border-secondary: var(--color-surface-variant);
     --color-border-secondary_alt: rgb(0 0 0 / 0.1);
-    --color-border-tertiary: var(--color-neutral-100);
-    --color-border-error: var(--color-red-500);
+    --color-border-tertiary: var(--color-surface-container-high);
+    --color-border-error: var(--color-error);
     --color-border-error_subtle: var(--color-red-300);
     --color-border-brand: var(--color-brand-500);
     --color-border-brand_alt: var(--color-brand-600);
 
     /* FOREGROUND COLORS */
-    --color-fg-secondary: var(--color-neutral-700);
+    --color-fg-secondary: var(--color-on-surface-variant);
     --color-fg-warning-primary: var(--color-yellow-600);
     --color-fg-success-primary: var(--color-green-600);
     --color-fg-white: var(--color-white);
     --color-fg-success-secondary: var(--color-green-500);
     --color-fg-secondary_hover: var(--color-neutral-800);
-    --color-fg-primary: var(--color-neutral-900);
+    --color-fg-primary: var(--color-on-surface);
     --color-fg-brand-secondary: var(--color-brand-500);
     --color-fg-brand-primary: var(--color-brand-600);
-    --color-fg-quaternary: var(--color-neutral-400);
-    --color-fg-quaternary_hover: var(--color-neutral-500);
-    --color-fg-error-primary: var(--color-red-600);
+    --color-fg-quaternary: var(--color-surface-tint);
+    --color-fg-quaternary_hover: var(--color-surface-tint);
+    --color-fg-error-primary: var(--color-error);
     --color-fg-warning-secondary: var(--color-yellow-500);
     --color-fg-error-secondary: var(--color-red-500);
-    --color-fg-tertiary: var(--color-neutral-600);
+    --color-fg-tertiary: var(--color-on-surface-variant);
     --color-fg-tertiary_hover: var(--color-neutral-700);
     --color-fg-brand-primary_alt: var(--color-fg-brand-primary);
     --color-fg-brand-secondary_alt: var(--color-fg-brand-secondary);
     --color-fg-brand-secondary_hover: var(--color-brand-600);
 
     /* BACKGROUND COLORS */
-    --color-bg-primary: var(--color-white);
-    --color-bg-tertiary: var(--color-neutral-100);
+    --color-bg-primary: var(--color-surface-container-lowest);
+    --color-bg-primary-blue: var(--color-primary);
+    --color-bg-primary-blue-fixed: var(--color-primary-fixed-dim);
+    --color-bg-tertiary: var(--color-surface-container);
     --color-bg-brand-primary: var(--color-brand-50);
-    --color-bg-error-secondary: var(--color-red-100);
+    --color-bg-error-secondary: var(--color-error-container);
     --color-bg-warning-primary: var(--color-yellow-50);
     --color-bg-warning-secondary: var(--color-yellow-100);
     --color-bg-success-primary: var(--color-green-50);
     --color-bg-success-secondary: var(--color-green-100);
     --color-bg-brand-solid: var(--color-brand-600);
     --color-bg-secondary-solid: var(--color-neutral-600);
-    --color-bg-error-solid: var(--color-red-600);
+    --color-bg-error-solid: var(--color-error);
     --color-bg-warning-solid: var(--color-yellow-600);
     --color-bg-success-solid: var(--color-green-600);
-    --color-bg-secondary_hover: var(--color-neutral-100);
-    --color-bg-primary_hover: var(--color-neutral-50);
-    --color-bg-active: var(--color-neutral-50);
-    --color-bg-brand-solid_hover: var(--color-brand-700);
+    --color-bg-secondary_hover: var(--color-surface-container);
+    --color-bg-primary_hover: var(--color-surface-container-low);
+    --color-bg-active: var(--color-surface-container);
+    --color-bg-brand-solid_hover: var(--color-primary-container);
     --color-bg-error-primary: var(--color-red-50);
     --color-bg-brand-secondary: var(--color-brand-100);
-    --color-bg-secondary: var(--color-neutral-50);
-    --color-bg-quaternary: var(--color-neutral-200);
-    --color-bg-primary_alt: var(--color-white);
+    --color-bg-secondary: var(--color-surface-container-low);
+    --color-bg-quaternary: var(--color-surface-container-highest);
+    --color-bg-primary_alt: var(--color-surface-container-lowest);
     --color-bg-brand-primary_alt: var(--color-brand-50);
-    --color-bg-secondary_alt: var(--color-neutral-50);
+    --color-bg-secondary_alt: var(--color-surface-container-low);
     --color-bg-overlay: var(--color-neutral-950);
     --color-bg-brand-section: var(--color-brand-800);
     --color-bg-brand-section_subtle: var(--color-brand-700);
     --color-bg-primary-solid: var(--color-neutral-950);
-    --color-bg-error-solid_hover: var(--color-red-700);
+    --color-bg-error-solid_hover: var(--color-on-error-container);
 
     /* COMPONENT COLORS */
     --color-app-store-badge-border: 166 166 166 1;
@@ -400,6 +453,8 @@
 
     /* BACKGROUND PROPERTY COLORS */
     --background-color-primary: var(--color-bg-primary);
+    --background-color-primary-blue: var(--color-bg-primary-blue);
+    --background-color-primary-blue-fixed: var(--color-bg-primary-blue-fixed);
     --background-color-tertiary: var(--color-bg-tertiary);
     --background-color-brand-primary: var(--color-bg-brand-primary);
     --background-color-error-secondary: var(--color-bg-error-secondary);
@@ -853,4 +908,22 @@
         --outline-color-brand-solid_hover: var(--color-bg-brand-solid_hover);
         --outline-color-brand_alt: var(--color-border-brand_alt);
     }
+}
+
+/* ZENTRA: header azul (usar className="nav-zentra") */
+.nav-zentra {
+    --background-color-primary: var(--color-primary);
+    --background-color-primary_hover: var(--color-primary-container);
+    --background-color-secondary: var(--color-primary-container);
+    --background-color-secondary_hover: var(--color-primary-container);
+    --background-color-active: var(--color-primary-container);
+    --text-color-primary: var(--color-on-primary);
+    --text-color-secondary: var(--color-on-primary);
+    --text-color-secondary_hover: var(--color-on-primary);
+    --text-color-tertiary: var(--color-on-primary-container);
+    --text-color-quaternary: var(--color-on-primary-container);
+    --color-fg-quaternary: var(--color-on-primary-container);
+    --color-fg-quaternary_hover: var(--color-on-primary);
+    --border-color-secondary: var(--color-primary-container);
+    --ring-color-primary: var(--color-on-primary-fixed-variant);
 }
