@@ -267,11 +267,14 @@ Endpoints disponibles:
 - Los contadores viven en memoria del proceso: con **una sola instancia** del
   backend son exactos; con varias, cada instancia cuenta por separado y haría
   falta un almacén compartido.
-- `TRUST_PROXY_HOPS` (0 a 5, por defecto 0) indica cuántos proxies de confianza hay
-  delante del backend. Si es menor que el real, todos los clientes comparten la IP
-  del proxy y se bloquean entre sí; si es mayor, un cliente puede falsificar su IP
-  con `X-Forwarded-For`. Hay que ajustarlo tras comprobar en `dev` qué IP ve el
-  backend detrás de Render.
+- `TRUST_PROXY` define en qué proxies confía el backend al leer `X-Forwarded-For`:
+  `render` (por defecto) confía en loopback, en las redes privadas de Render y en los
+  rangos de Cloudflare (`config/cloudflare-ips.ts`, copiados de
+  https://www.cloudflare.com/ips-v4 y `ips-v6`; revisarlos de vez en cuando); `none` usa la IP
+  del socket. La IP del cliente es la primera, de derecha a izquierda, fuera de esos rangos, así
+  que lo que el cliente añada a la izquierda se ignora. No se usa un número de saltos porque en
+  Render varía: por el frontend (rewrite `/api/*`) hay 5 saltos y directo al backend 3.
+  Es seguro aunque no haya proxy: una IP pública fuera de la lista nunca es de confianza.
 - `helmet` añade las cabeceras de seguridad por defecto (HSTS, `nosniff`,
   `X-Frame-Options`, `Cross-Origin-Resource-Policy`, etc.).
 
