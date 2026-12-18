@@ -1,42 +1,11 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import ExcelJS from 'exceljs'
 import { COLUMN_KEYS, DATA_SHEET, MAX_IMPORT_ROWS, TEMPLATE_SUBJECT } from './import-columns'
 import { getTemplateBuffer } from './template'
+import { build, validRow } from './test-support'
 import { ImportFileError, readEmployeesWorkbook } from './xlsx-reader'
 import { buildZip } from './zip-fixtures'
 import { MAX_UNCOMPRESSED_BYTES } from './zip-guard'
-
-type Cell = string | number | Date | { formula: string; result?: number } | null
-
-function validRow(n: number): Record<string, Cell> {
-  return {
-    nombres: 'María',
-    apellidos: 'Pérez',
-    correo: `maria${n}@empresa.com`,
-    documento_identidad: '402-3071253-7',
-    departamento: 'Tecnología',
-    cargo: 'Analista',
-    fecha_ingreso: new Date(Date.UTC(2024, 0, 15)),
-  }
-}
-
-async function build(
-  rows: Record<string, Cell>[],
-  edit?: (workbook: ExcelJS.Workbook, sheet: ExcelJS.Worksheet) => void,
-): Promise<Buffer> {
-  const workbook = new ExcelJS.Workbook()
-  await workbook.xlsx.load((await getTemplateBuffer()) as unknown as ArrayBuffer)
-  const sheet = workbook.getWorksheet(DATA_SHEET)!
-  rows.forEach((row, index) => {
-    COLUMN_KEYS.forEach((key, col) => {
-      const value = row[key]
-      if (value !== undefined && value !== null) sheet.getCell(index + 2, col + 1).value = value as ExcelJS.CellValue
-    })
-  })
-  edit?.(workbook, sheet)
-  return Buffer.from((await workbook.xlsx.writeBuffer()) as ArrayBuffer)
-}
 
 const fileError = (pattern: RegExp) => (error: unknown) =>
   error instanceof ImportFileError && pattern.test(error.message)

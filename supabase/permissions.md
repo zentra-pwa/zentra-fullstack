@@ -93,6 +93,16 @@ of the runtime grants.
   -> 14 days, 60 months -> 18 days). The values stay "referential" until HR
   confirms them against article 177 of the Labor Code.
 
+## Bulk employee import
+
+The import endpoints (`/api/employees/import/*`, RR. HH. only) write to
+`empleado`, `saldo_vacaciones` and `auditoria` in one transaction as `zentra_app`
+using the grants it already has; no new grants are needed. Each created employee
+gets one `auditoria` row (`accion = 'crear'`, `origen = 'importacion_excel'`).
+Those rows must not contain `documento_identidad`, phone, address or birth date,
+because `auditoria` is append-only. `usuario` rows are created only by account
+activation.
+
 ## Sessions and refresh-token history
 
 `sesion` is one login session per device/browser and references

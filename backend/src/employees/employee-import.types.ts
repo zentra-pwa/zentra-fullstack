@@ -1,3 +1,4 @@
+import type { ImportReport } from './import-report'
 import type { ColumnKey } from './import-columns'
 import type { EscalaEntry } from './vacation-balance'
 import type { IsoDate } from './plain-date'
@@ -73,4 +74,31 @@ export interface PlannedEmployee {
   jornadaId: number
   ubicacionId: number | null
   saldo: PlannedBalance | null
+}
+
+export interface CreatedEmployee {
+  id: number
+  correo: string
+  nombre: string
+}
+
+export interface EmployeeImportRepository {
+  /** Lee los catálogos en consultas paralelas y de tamaño fijo. */
+  loadCatalogs(): Promise<ImportCatalogs>
+  /** Una sola consulta con arreglos: no crece con el número de filas. */
+  findExisting(correos: string[], documentos: string[]): Promise<ExistingEmployees>
+  /** Inserta todo en una transacción; si algo falla no queda nada. */
+  insertImport(planned: readonly PlannedEmployee[], actorId: number): Promise<CreatedEmployee[]>
+}
+
+export type ConfirmResult =
+  | { kind: 'invalid'; report: ImportReport }
+  | { kind: 'created'; creados: CreatedEmployee[]; avisos: ImportReport['avisos'] }
+
+export interface EmployeeImportService {
+  getTemplate(): Promise<Buffer>
+  /** No escribe nada en la base. */
+  validate(file: Buffer): Promise<ImportReport>
+  /** Revalida el archivo completo y, si está limpio, crea los empleados. */
+  confirm(file: Buffer, actorId: number): Promise<ConfirmResult>
 }

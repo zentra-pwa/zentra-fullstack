@@ -255,3 +255,74 @@ No hay un límite de intentos por IP para login ni para la solicitud pública de
 restablecimiento: no se configura un almacén compartido de rate limiting ni se
 usa un contador en memoria. Antes de exponer estas rutas a tráfico de
 producción, debe añadirse protección compartida o de borde.
+
+## Alta masiva de empleados desde Excel
+
+Solo backend (la pantalla del portal es otro issue). Todos los endpoints exigen
+sesión y rol `rrhh`; la autorización se comprueba **antes** de recibir el archivo.
+
+| Método y ruta | Qué hace |
+| --- | --- |
+| `GET /api/employees/import/template` | Descarga la plantilla `.xlsx` (hoja `Empleados` + hoja `Instrucciones`). |
+| `POST /api/employees/import/validate` | Valida el archivo sin escribir nada. `200` si está listo; `422` con el reporte si hay errores. |
+| `POST /api/employees/import/confirm` | Vuelve a validar todo y, si está limpio, crea los empleados en **una transacción** (`201 {creados, avisos}`). Con errores, `422` y no escribe nada. |
+
+Las dos rutas `POST` reciben `multipart/form-data` con **un** archivo en el campo
+`file`. El portal debe reenviar el mismo archivo a `confirm`: el servidor no
+guarda estado entre las dos llamadas. Errores de subida: `400 file_required` /
+`invalid_upload` y `413 file_too_large`.
+
+**Límites:** un `.xlsx` por vez, máximo 1 MB y 500 empleados. Se verifica la firma
+del archivo y el tamaño descomprimido (protección contra zip bombs; ExcelJS no la
+trae). Se rechazan las celdas con fórmulas y las fechas escritas como texto.
+
+**Reglas de datos** (la fuente única es `backend/src/employees/import-columns.ts`;
+la plantilla se genera desde ahí y lleva número de versión):
+
+- Obligatorias: `nombres`, `apellidos`, `correo`, `documento_identidad`,
+  `departamento`, `cargo`, `fecha_ingreso`. Opcionales: `jornada`, `remoto`,
+  `ubicacion`, `telefono`, `direccion`, `fecha_nacimiento`, `dias_disfrutados`.
+- Correo en minúsculas (también lo exige un `CHECK` en la base). Cédula de 11
+  dígitos, con o sin guiones; se guarda sin guiones. Un dígito verificador
+  dudoso **solo avisa**, no bloquea.
+- `jornada` y `ubicacion` vacías: si hay una sola activa se asigna y se avisa;
+  si hay varias es error de esa fila; si no hay ninguna es error del archivo.
+  `remoto = Sí` exige dejar la ubicación vacía.
+- `fecha_ingreso` no puede ser futura y el empleado debe tener 18 años o más;
+  «hoy» se calcula con `organizacion.zona_horaria`.
+- Con 12 meses o más de servicio se crea el `saldo_vacaciones` del año de servicio
+  en curso (inicio = último aniversario) con los días de `escala_vacaciones`
+  (referencial: 12 meses → 14 días, 60 → 18; falta confirmar el art. 177 del
+  Código de Trabajo). Con menos de 12 meses no se crea saldo.
+- Se crea `empleado` con `estado = 'activo'`. La fila de `usuario` la crea la
+  activación, no la importación. Rol y supervisores quedan fuera de alcance.
+- Auditoría: una fila por empleado (`accion = 'crear'`, `origen =
+  'importacion_excel'`, `actor_id` = quien confirma), sin cédula, teléfono,
+  dirección ni fecha de nacimiento porque `auditoria` no se puede editar ni borrar.
+
+**Rendimiento:** validar usa 6 consultas de tamaño fijo en paralelo
+(`cargo`+`departamento`, `jornada`, `ubicacion_trabajo`, `escala_vacaciones`,
+`organizacion` y una de existentes con `= ANY`); confirmar agrega 3 `INSERT`
+multifila. No crecen con el número de filas. Medido en local con 500 filas:
+lectura y validación del archivo ≈ 0,1 s.
+
+**Invitaciones:** no hay endpoint masivo. Tras `confirm`, el portal llama
+`POST /api/auth/invitations/:employeeId` por cada id devuelto, de 3 a 5 a la vez.
+Resend permite 10 solicitudes por segundo por equipo por defecto y responde `429`
+si se supera; revisa también la cuota diaria o mensual de tu plan. Reinvitar es
+seguro: un token nuevo invalida el anterior. Si el envío falla (`502`) o el
+empleado ya no es invitable (`404`), el portal puede reintentar solo esos.
+
+**Dependencias:** `exceljs` y `multer`. `npm audit` marca hallazgos transitivos de
+`exceljs` (`unzipper`, `archiver`/`glob`, `uuid`) que están en rutas que no usamos
+(lector y escritor en streaming, `uuid` v3/v5/v6); aquí solo se usan
+`workbook.xlsx.load` y `writeBuffer`. Vuelve a revisar al actualizar `exceljs`.
+
+#### Prueba manual sugerida
+
+1. `GET /template` y abrir el archivo en Excel o LibreOffice.
+2. Subir un archivo con errores variados a `validate` y revisar mensajes y filas.
+3. Subir uno limpio a `validate` y luego a `confirm`; comprobar `empleado`,
+   `saldo_vacaciones` y `auditoria`.
+4. Repetir `confirm` con el mismo archivo: debe fallar por correo y cédula existentes.
+5. Invitar a 2 o 3 de los ids devueltos, activar con el enlace y entrar.
