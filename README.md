@@ -249,12 +249,31 @@ Endpoints disponibles:
 - Los enlaces de activación y restablecimiento apuntan a
   `/activate-account` y `/reset-password` en el frontend.
 
-#### Límite de intentos pendiente
+#### Límite de intentos por IP y cabeceras de seguridad
 
-No hay un límite de intentos por IP para login ni para la solicitud pública de
-restablecimiento: no se configura un almacén compartido de rate limiting ni se
-usa un contador en memoria. Antes de exponer estas rutas a tráfico de
-producción, debe añadirse protección compartida o de borde.
+- `express-rate-limit` protege las rutas públicas de autenticación. Al superar el
+  límite responde `429` con `{error:{code:"too_many_requests"}}` y la cabecera
+  `Retry-After`. Valores por defecto (en `middleware/rate-limit.ts`):
+
+  | Ruta | Límite por IP | Cuenta |
+  |---|---|---|
+  | `POST /auth/login` | 10 / 15 min | solo intentos fallidos |
+  | `POST /auth/password/forgot` | 10 / hora | todas (cada una envía un correo) |
+  | `POST /auth/password/reset` y `/auth/activation/confirm` | 10 / 15 min, compartido | solo intentos fallidos |
+
+  Los intentos exitosos no cuentan para que una oficina con una sola IP pública
+  no se bloquee a sí misma. Las peticiones rechazadas por la comprobación de
+  `Origin` tampoco consumen el límite.
+- Los contadores viven en memoria del proceso: con **una sola instancia** del
+  backend son exactos; con varias, cada instancia cuenta por separado y haría
+  falta un almacén compartido.
+- `TRUST_PROXY_HOPS` (0 a 5, por defecto 0) indica cuántos proxies de confianza hay
+  delante del backend. Si es menor que el real, todos los clientes comparten la IP
+  del proxy y se bloquean entre sí; si es mayor, un cliente puede falsificar su IP
+  con `X-Forwarded-For`. Hay que ajustarlo tras comprobar en `dev` qué IP ve el
+  backend detrás de Render.
+- `helmet` añade las cabeceras de seguridad por defecto (HSTS, `nosniff`,
+  `X-Frame-Options`, `Cross-Origin-Resource-Policy`, etc.).
 
 ## Alta masiva de empleados desde Excel
 
