@@ -7,9 +7,11 @@ on:
     branches: [dev, main]
   workflow_call:
     secrets:
-      # Environment secret of migrations-readonly-prod; the caller must pass it
-      # by name, otherwise it resolves to an empty string.
+      # Environment secrets of migrations-readonly-prod / migrations-readonly-dev;
+      # the caller must pass them by name, otherwise they resolve to an empty string.
       MIGRATIONS_DB_URL_PROD:
+        required: true
+      MIGRATIONS_DB_URL_DEV:
         required: true
 
 concurrency:
@@ -144,16 +146,20 @@ jobs:
             echo "::warning::Supabase local stack cleanup reported an error."
           fi
 
-  # Read-only check that production has every migration of the repo and no
-  # unknown one. Only for pull requests to main and pushes to main; dev is out
-  # of scope. The connection URL (Supabase pooler, IPv4, role
-  # zentra_migrations_ro) lives in its own Environment, without approval rules,
-  # so it is never mixed with the one used to deploy.
-  migrations-prod:
-    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && github.ref == 'refs/heads/main') }}
+  # Read-only check that the target database has every migration of the repo and
+  # no unknown one: production for pull requests to main and pushes to main, dev
+  # for pushes to dev (so deploy-dev never ships code whose migration is not yet
+  # applied). Not run on pull requests to dev: it would force applying every
+  # migration before merging and fail when two PRs carry migrations at once.
+  # The connection URL (Supabase pooler, IPv4, role zentra_migrations_ro) lives in
+  # one Environment per database, without approval rules, so it is never mixed
+  # with the one used to deploy. Each run can only read the secret of its own
+  # Environment; the dev run never uses the production URL.
+  migrations-check:
+    if: ${{ (github.event_name == 'pull_request' && github.base_ref == 'main') || (github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/dev')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
-    environment: migrations-readonly-prod
+    environment: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && 'migrations-readonly-prod' || 'migrations-readonly-dev' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-node@v7
@@ -164,15 +170,15 @@ jobs:
       - uses: supabase/setup-cli@v3
         with:
           version: 3.5.0
-      - name: Compare the repo migrations with production
+      - name: Compare the repo migrations with the target database
         timeout-minutes: 3
         env:
-          MIGRATIONS_DB_URL: ${{ secrets.MIGRATIONS_DB_URL_PROD }}
+          MIGRATIONS_DB_URL: ${{ (github.base_ref == 'main' || github.ref == 'refs/heads/main') && secrets.MIGRATIONS_DB_URL_PROD || secrets.MIGRATIONS_DB_URL_DEV }}
         run: bash scripts/check-migrations.sh
 
   ci-ok:
     if: always()
-    needs: [changes, frontend, backend, database, migrations-prod]
+    needs: [changes, frontend, backend, database, migrations-check]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -182,7 +188,7 @@ jobs:
           FRONTEND_RESULT: ${{ needs.frontend.result }}
           BACKEND_RESULT: ${{ needs.backend.result }}
           DATABASE_RESULT: ${{ needs.database.result }}
-          MIGRATIONS_RESULT: ${{ needs.migrations-prod.result }}
+          MIGRATIONS_RESULT: ${{ needs.migrations-check.result }}
         run: |
           if [[ "$CHANGES_RESULT" != "success" ||
                 ( "$FRONTEND_RESULT" != "success" && "$FRONTEND_RESULT" != "skipped" ) ||
