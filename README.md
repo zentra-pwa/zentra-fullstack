@@ -68,14 +68,14 @@ Jobs de `ci.yml`:
 - `frontend`: lint, `npm test --if-present` y build (incluye typecheck).
 - `backend`: `npm test` y `npm run build`.
 - `database`: arranca una sola vez el stack local de Supabase y ejecuta, en orden, las pruebas SQL de las migraciones, el typecheck de integración, `db:types:check` y las pruebas de integración del backend. Corre si cambia `backend/` o `supabase/`.
-- `migrations-prod`: compara las migraciones del repo con las de prod (ver "Verificación de migraciones"). Solo en PRs hacia `main` y pushes a `main`.
+- `migrations-check`: compara las migraciones del repo con las de la base remota (ver "Verificación de migraciones"): prod en PRs hacia `main` y pushes a `main`, dev en pushes a `dev`.
 - `ci-ok`: agrega todos los anteriores (los omitidos cuentan como correctos). Es el check que conviene exigir en la protección de ramas; esa regla se configura a mano en GitHub. En los PRs se llama `ci-ok`; en los pushes aparece dentro de `cd.yml` como `ci / ci-ok` (comprobado en una corrida real), y no es el check requerido.
 
 Los jobs `changes` y `ci-ok` tienen `timeout-minutes` de 5 y 2 (en la práctica tardan menos de 15 s y 3 s).
 
 Notas del llamado desde `cd.yml`:
 
-- El secreto `MIGRATIONS_DB_URL_PROD` es un secreto del Environment `migrations-readonly-prod`. `cd.yml` lo pasa por nombre (no usa `secrets: inherit`); si el llamador no lo pasara, el job lo recibiría vacío y `check-migrations.sh` fallaría con el código 5.
+- Los secretos `MIGRATIONS_DB_URL_PROD` y `MIGRATIONS_DB_URL_DEV` son secretos de los Environments `migrations-readonly-prod` y `migrations-readonly-dev`. `cd.yml` los pasa por nombre (no usa `secrets: inherit`); si el llamador no los pasara, el job los recibiría vacíos y `check-migrations.sh` fallaría con el código 5.
 - `ci.yml` pide `pull-requests: read` (lo usa `paths-filter` en PRs), así que el job `ci` de `cd.yml` debe concederlo: un workflow llamado no puede pedir más permisos que el llamador.
 - `cd.yml` no define `concurrency` de workflow: un workflow llamado ve el nombre del llamador en `github.workflow`, y repetir el mismo grupo cancelaría al llamador.
 
@@ -116,7 +116,7 @@ Limitación conocida de `verify`: si alguien despliega a mano en el servicio de 
 
 Un push a `main` sigue el flujo `ci → deploy-prod` (`deploy` y `verify`), dentro de `cd.yml`. `deploy-prod` no corre en `dev` ni en PRs, y no forma parte de `ci-ok`. Usa el mismo `deploy.yml` que `dev` con estas diferencias: `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`, la variable `FRONTEND_URL_PROD`, `app_env=production` y el Environment `production`.
 
-- **Sin aprobación manual.** La puerta de producción es el PR a `main`: 1 aprobación, `ci-ok` y la verificación de migraciones (`migrations-prod`). Después, el deploy es automático.
+- **Sin aprobación manual.** La puerta de producción es el PR a `main`: 1 aprobación, `ci-ok` y la verificación de migraciones (`migrations-check`). Después, el deploy es automático.
 - Solo el job `deploy` de `deploy.yml` usa `environment: production` (solo cuando la entrada `environment` no está vacía). Ese Environment está restringido a la rama `main` y no tiene reviewers ni wait timer; sirve para que solo `main` pueda leer los secretos de los hooks. `verify` no lo usa porque no necesita secretos.
 - Secretos de GitHub (en el Environment `production`): `RENDER_HOOK_BACKEND_PROD` y `RENDER_HOOK_FRONTEND_PROD`. Variable de repositorio: `FRONTEND_URL_PROD`, sin barra final.
 - En Render, los dos servicios de producción con auto-deploy en **Off**. Si se activa, cada merge desplegaría dos veces y `verify` podría bloquearse esperando checks.
@@ -124,14 +124,14 @@ Un push a `main` sigue el flujo `ci → deploy-prod` (`deploy` y `verify`), dent
 
 ### Verificación de migraciones
 
-`scripts/check-migrations.sh` compara las versiones de `supabase/migrations/` con las de `supabase_migrations.schema_migrations` de una base remota y falla si difieren. En el CI lo ejecuta el job `migrations-prod` contra **prod**, y también se puede ejecutar a mano.
+`scripts/check-migrations.sh` compara las versiones de `supabase/migrations/` con las de `supabase_migrations.schema_migrations` de una base remota y falla si difieren. En el CI lo ejecuta el job `migrations-check` contra **prod** (PRs a `main` y pushes a `main`) y contra **dev** (pushes a `dev`), y también se puede ejecutar a mano.
 
-El job corre solo en PRs hacia `main` y en pushes a `main` (en `dev` se omite) y forma parte de `ci-ok`. Falla si prod no tiene una migración del repo, si prod tiene una versión que el repo no tiene, o si no puede leer el historial (conexión, salida inesperada, lista vacía o falta el secreto). Requisitos, a mano en GitHub:
+El job corre en PRs hacia `main` y en pushes a `main` (contra prod) y en pushes a `dev` (contra dev), y forma parte de `ci-ok`. **No corre en PRs hacia `dev`**: obligaría a aplicar cada migración antes de mergear y fallaría cuando dos PRs llevan migraciones a la vez. En `dev` actúa como puerta antes del despliegue: `deploy-dev` depende de `ci`, así que no se despliega código cuya migración falta en dev. Falla si la base no tiene una migración del repo, si tiene una versión que el repo no tiene, o si no puede leer el historial (conexión, salida inesperada, lista vacía o falta el secreto). Requisitos, a mano en GitHub (uno por base):
 
-- Environment `migrations-readonly-prod`, sin reglas de aprobación y distinto del que se use para desplegar a prod.
-- Secreto de ese Environment `MIGRATIONS_DB_URL_PROD`: URL del pooler con el rol de solo lectura, `postgresql://zentra_migrations_ro.<ref-prod>:<contraseña>@aws-1-us-east-2.pooler.supabase.com:5432/postgres`.
+- Environments `migrations-readonly-prod` y `migrations-readonly-dev`, sin reglas de aprobación y distintos de los que se usen para desplegar.
+- Secreto de cada Environment (`MIGRATIONS_DB_URL_PROD` y `MIGRATIONS_DB_URL_DEV`): URL del pooler con el rol de solo lectura, `postgresql://zentra_migrations_ro.<ref>:<contraseña>@<host-del-pooler>:5432/postgres`. Cada ejecución solo lee el secreto de su propio Environment; la de dev nunca usa la URL de prod. La contraseña del rol `zentra_migrations_ro` se fija a mano en cada base (ver `supabase/permissions.md`).
 
-Consecuencia: al añadir una migración, hay que aplicarla en prod antes de mergear el PR a `main`; si no, el check falla. Los PR de Dependabot no reciben secretos, así que ese job fallaría en ellos.
+Consecuencia: al añadir una migración, hay que aplicarla en dev antes de mergear a `dev` y en prod antes de mergear a `main`; si no, el check falla. Si falla en un push a `dev`: aplica la migración (`supabase db push --remote=<ref-dev>`) y relanza solo los jobs fallidos del run; no hace falta un commit nuevo. Los PR de Dependabot no reciben secretos, así que ese job fallaría en ellos.
 
 Ejecución a mano (usa el rol de solo lectura `zentra_migrations_ro`, ver [`supabase/permissions.md`](supabase/permissions.md), y la URL del pooler de Supabase, que es IPv4: la conexión directa solo tiene IPv6). La URL llega por la variable `MIGRATIONS_DB_URL`, nunca como argumento, y el script no la imprime:
 
