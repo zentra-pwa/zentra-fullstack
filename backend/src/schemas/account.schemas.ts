@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { emailSchema } from './email.schema'
 import { isBcryptPasswordLengthValid } from '../security/passwords'
 
 const accountTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
@@ -16,7 +17,7 @@ export const activateAccountSchema = z.object({
 })
 
 export const requestPasswordResetSchema = z.object({
-  email: z.string().trim().email().max(254),
+  email: emailSchema,
 })
 
 export const resetPasswordSchema = z.object({

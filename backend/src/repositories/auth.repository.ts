@@ -70,7 +70,7 @@ export class KyselyAuthRepository implements AuthRepository {
         'u.bloqueado_hasta as blockedUntil',
         'e.estado as employeeState',
       ])
-      .where(sql<boolean>`lower(e.correo) = ${email}`)
+      .where('e.correo', '=', email)
       .executeTakeFirst()
 
     return account

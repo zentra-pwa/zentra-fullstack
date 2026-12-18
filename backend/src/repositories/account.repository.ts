@@ -141,7 +141,7 @@ export class KyselyAccountRepository implements AccountRepository {
         .selectFrom('usuario as u')
         .innerJoin('empleado as e', 'e.id', 'u.empleado_id')
         .select(['u.empleado_id as employeeId', 'e.nombres', 'e.apellidos', 'e.correo'])
-        .where(sql<boolean>`lower(e.correo) = ${email}`)
+        .where('e.correo', '=', email)
         .where('u.activado_en', 'is not', null)
         .where('e.estado', '=', 'activo')
         .forUpdate()

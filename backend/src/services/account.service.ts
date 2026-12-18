@@ -75,7 +75,7 @@ export class DefaultAccountService implements AccountService {
   async requestPasswordReset(email: string): Promise<void> {
     const token = createAccountToken()
     const recipient = await this.repository.issuePasswordResetToken(
-      email.trim().toLowerCase(),
+      email,
       hashAccountToken(token),
     )
 
