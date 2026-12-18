@@ -6,13 +6,14 @@ import type { ApiRouterOptions } from './routes'
 import { createApiRouter } from './routes'
 import { HttpError } from './errors/http-error'
 import { EmailDeliveryError } from './email/resend-email'
+import type { TrustProxySetting } from './config/trust-proxy'
 
 export interface AppOptions extends ApiRouterOptions {
   appEnv: string
   checkDatabase(): Promise<void>
   commit?: string
   /** Proxies de confianza delante del backend; define qué IP ve el rate limiting. */
-  trustProxyHops?: number
+  trustProxy?: TrustProxySetting
 }
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -67,22 +68,9 @@ export function createApp(options: AppOptions): express.Express {
   const app = express()
 
   app.disable('x-powered-by')
-  app.set('trust proxy', options.trustProxyHops ?? 0)
+  app.set('trust proxy', options.trustProxy ?? false)
   app.use(helmet())
 
-  // TEMPORAL (issue #38): medir cuántos proxies hay delante en dev para fijar TRUST_PROXY_HOPS.
-  // Registra solo IPs y cabeceras de proxy, sin credenciales. Retirar al fijar el valor.
-  if (options.appEnv === 'dev') {
-    app.post('/api/auth/login', (req, _res, next) => {
-      console.log('[proxy-debug]', JSON.stringify({
-        ip: req.ip,
-        ips: req.ips,
-        xForwardedFor: req.get('x-forwarded-for') ?? null,
-        socket: req.socket.remoteAddress,
-      }))
-      next()
-    })
-  }
   app.use(express.json({ limit: '16kb' }))
 
   app.get('/api/health', async (_req, res) => {

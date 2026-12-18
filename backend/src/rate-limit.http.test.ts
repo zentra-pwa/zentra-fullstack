@@ -19,7 +19,7 @@ interface Behaviour {
   resetFails: boolean
 }
 
-function build(behaviour: Behaviour, trustProxyHops?: number) {
+function build(behaviour: Behaviour, trustProxy?: false | string[]) {
   const authService: AuthService = {
     login: async () => {
       if (behaviour.loginFails) throw new HttpError(401, 'invalid_credentials', 'Credenciales inválidas.')
@@ -50,7 +50,7 @@ function build(behaviour: Behaviour, trustProxyHops?: number) {
     rateLimits: limits,
     secureCookies: false,
     sessionsService: { list: async () => [], revoke: async () => {} },
-    trustProxyHops,
+    trustProxy,
   })
 }
 
@@ -148,7 +148,7 @@ test('blocking login does not affect other routes', async () => {
 })
 
 test('with a trusted proxy each client IP from X-Forwarded-For has its own allowance', async () => {
-  await withServer(build({ loginFails: true, resetFails: false }, 1), async (baseUrl) => {
+  await withServer(build({ loginFails: true, resetFails: false }, ['loopback']), async (baseUrl) => {
     const clientA = { 'x-forwarded-for': '203.0.113.10' }
     const clientB = { 'x-forwarded-for': '203.0.113.11' }
     await login(baseUrl, clientA)
