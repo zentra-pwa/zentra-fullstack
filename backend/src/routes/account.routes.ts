@@ -3,18 +3,20 @@ import type { RequestHandler } from 'express'
 import type { AccountService } from '../auth/account.types'
 import { createAccountController } from '../controllers/account.controller'
 import { requireRrhh } from '../middleware/require-rrhh'
+import type { AuthRateLimiters } from '../middleware/rate-limit'
 
 export function createAccountRouter(
   service: AccountService,
   authenticate: RequestHandler,
+  limiters: Pick<AuthRateLimiters, 'forgotPassword' | 'token'>,
 ): Router {
   const router = Router()
   const controller = createAccountController(service)
 
   router.post('/invitations/:employeeId', authenticate, requireRrhh, controller.invite)
-  router.post('/activation/confirm', controller.activate)
-  router.post('/password/forgot', controller.requestPasswordReset)
-  router.post('/password/reset', controller.resetPassword)
+  router.post('/activation/confirm', limiters.token, controller.activate)
+  router.post('/password/forgot', limiters.forgotPassword, controller.requestPasswordReset)
+  router.post('/password/reset', limiters.token, controller.resetPassword)
 
   return router
 }

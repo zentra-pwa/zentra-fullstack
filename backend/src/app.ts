@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express'
+import helmet from 'helmet'
 import { MulterError } from 'multer'
 import { ZodError } from 'zod'
 import type { ApiRouterOptions } from './routes'
@@ -10,6 +11,8 @@ export interface AppOptions extends ApiRouterOptions {
   appEnv: string
   checkDatabase(): Promise<void>
   commit?: string
+  /** Proxies de confianza delante del backend; define qué IP ve el rate limiting. */
+  trustProxyHops?: number
 }
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
@@ -64,6 +67,8 @@ export function createApp(options: AppOptions): express.Express {
   const app = express()
 
   app.disable('x-powered-by')
+  app.set('trust proxy', options.trustProxyHops ?? 0)
+  app.use(helmet())
   app.use(express.json({ limit: '16kb' }))
 
   app.get('/api/health', async (_req, res) => {
