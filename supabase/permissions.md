@@ -80,6 +80,19 @@ unique constraint on `id_cliente` continues to provide idempotency. The
 database trigger on `auditoria` rejects `UPDATE` and `DELETE`, independently
 of the runtime grants.
 
+## Employee data rules enforced by the database
+
+- `empleado.correo` is stored lowercase and trimmed
+  (`ck_empleado_correo_normalizado`). Express normalizes it with the shared
+  `emailSchema`; lookups compare the column directly.
+- `empleado.remoto` (boolean, default `false`) marks remote employees. A remote
+  employee has no work location: `ck_empleado_remoto_sin_ubicacion` requires
+  `ubicacion_id IS NULL` when `remoto` is true. The table-level `INSERT`/`UPDATE`
+  grants already cover the column.
+- `escala_vacaciones` is seeded by migration with the reference scale (12 months
+  -> 14 days, 60 months -> 18 days). The values stay "referential" until HR
+  confirms them against article 177 of the Labor Code.
+
 ## Sessions and refresh-token history
 
 `sesion` is one login session per device/browser and references
@@ -105,9 +118,9 @@ The backend implements login, access-token verification, refresh rotation,
 logout, and ownership-scoped session listing/revocation. The API tests cover
 HTTP behavior and service policies with repository doubles; these SQL tests
 cover schema constraints and grants, not end-to-end execution against
-`zentra_app`. Account activation/password-reset delivery and the external
-purge cron remain unimplemented. The retention purge must remove a session
-only after its effective expiry or revocation plus 30 days.
+`zentra_app`. Account activation and password-reset delivery are implemented;
+the external purge cron remains unimplemented. The retention purge must remove
+a session only after its effective expiry or revocation plus 30 days.
 
 ## Pending human approval
 
