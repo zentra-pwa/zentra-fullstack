@@ -173,36 +173,85 @@ Endpoints disponibles:
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
-| `POST` | `/api/auth/login` | Inicia una sesión con `email` y `password`; devuelve un access JWT de 15 minutos. |
-| `POST` | `/api/auth/refresh` | Rota el refresh token y emite un nuevo access JWT; reutilizar uno ya rotado revoca la sesión y responde `401`. |
-| `POST` | `/api/auth/logout` | Revoca la sesión asociada a la cookie y la limpia. |
-| `GET` | `/api/auth/sessions` | Lista las sesiones activas del empleado autenticado. |
-| `DELETE` | `/api/auth/sessions/:sessionId` | Revoca una sesión propia. |
-| `POST` | `/api/auth/invitations/:employeeId` | RR. HH. invita a un empleado existente que aún no tiene cuenta. |
-| `POST` | `/api/auth/activation/confirm` | Crea la cuenta del empleado al confirmar el token y establecer contraseña. |
-| `POST` | `/api/auth/password/forgot` | Solicita un enlace de restablecimiento; la respuesta no revela si el correo existe. |
-| `POST` | `/api/auth/password/reset` | Consume el token y cambia la contraseña; revoca las sesiones activas. |
+| `POST` | `/api/auth/login` | Recibe `{ "email", "password" }`; devuelve un access token y establece la cookie de refresh. |
+| `POST` | `/api/auth/refresh` | Lee la cookie de refresh, la rota y devuelve un nuevo access token. Reutilizar un token rotado revoca la sesión. |
+| `POST` | `/api/auth/logout` | Revoca la sesión asociada a la cookie y la limpia; responde `204`. |
+| `GET` | `/api/auth/sessions` | Requiere Bearer; devuelve `{ "sessions": [...] }` con las sesiones activas propias. |
+| `DELETE` | `/api/auth/sessions/:sessionId` | Requiere Bearer; revoca una sesión propia y responde `204`. |
+| `POST` | `/api/auth/invitations/:employeeId` | Requiere Bearer y rol RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
+| `POST` | `/api/auth/activation/confirm` | Recibe `{ "token", "password" }`; activa la cuenta y responde `204`. |
+| `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; solicita el enlace y responde `202` sin revelar si existe la cuenta. |
+| `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas y responde `204`. |
 
-Las rutas de autenticación que usan cookies requieren el encabezado `Origin`
-igual a `FRONTEND_ORIGIN`. Las rutas de sesiones requieren
-`Authorization: Bearer <access-token>`. Cada petición autenticada valida la
-sesión en la base de datos, usa el rol actual para el límite de inactividad,
-y actualiza su actividad. RR. HH. tiene 30 minutos de inactividad; empleados y
-supervisores, 8 horas. La duración absoluta es de 7 días.
+#### Contratos y validación de credenciales
 
-El login devuelve el mismo error para credenciales inválidas y cuentas
-bloqueadas; cinco intentos fallidos bloquean la cuenta durante 15 minutos.
-El límite de intentos por IP está aplazado: no se configura un almacén
-compartido de rate limiting y no se usa un contador en memoria. Las solicitudes
-públicas de restablecimiento tampoco tienen limitación por IP todavía; antes de
-exponerlas a tráfico de producción se debe añadir protección compartida o de
-borde.
-Las cuentas de demostración del seed tienen hashes deliberadamente inválidos
-y no permiten iniciar sesión.
-Los tokens de activación y restablecimiento se guardan como hashes, vencen
-según `organizacion.vigencia_token_activacion_horas` y
-`organizacion.vigencia_token_restablecimiento_minutos`, y son de un solo uso.
-La invitación crea la fila de `usuario` solo después de que el empleado
-confirma su enlace; las cuentas activadas por invitación reciben inicialmente
-el rol `empleado`. La activación enlaza con `/activate-account` y el
-restablecimiento con `/reset-password` en el frontend.
+- El correo de login se recorta, valida como email y se normaliza a minúsculas.
+  La contraseña de login no puede estar vacía y debe caber en el límite de
+  72 bytes UTF-8 de bcrypt.
+- Para activar una cuenta o restablecer la contraseña se requieren al menos
+  12 caracteres y no más de 72 bytes UTF-8. La contraseña se almacena con
+  bcrypt (12 rondas); no se devuelve su hash.
+- El login solo crea una sesión para una cuenta activada y asociada a un
+  empleado activo. Una cuenta inexistente, no activada, asociada a un empleado
+  inactivo, bloqueada o con contraseña incorrecta recibe la misma respuesta
+  `401 invalid_credentials`.
+- Cinco contraseñas incorrectas para una cuenta existente de un empleado
+  activo activan un bloqueo de 15 minutos. Durante el bloqueo, nuevos intentos
+  no aumentan el contador. Un login exitoso limpia el contador y el bloqueo;
+  tras vencer un bloqueo, un nuevo intento fallido comienza el contador otra
+  vez.
+- Las cuentas de demostración del seed tienen hashes deliberadamente inválidos
+  y no permiten iniciar sesión.
+
+#### Access token, refresh token y sesiones
+
+- El login y el refresh devuelven JSON con `accessToken`, `expiresIn` (900
+  segundos), `tokenType: "Bearer"` y `user` (solo `employeeId` y `role`).
+- El access token es un JWT HS256 con duración de 15 minutos, emisor
+  `zentra-api`, audiencia `zentra-pwa`, `sub` igual al ID del empleado y `sid`
+  igual al ID de sesión. Se valida también contra la sesión en PostgreSQL en
+  cada petición autenticada; tener un JWT vigente no basta si la sesión fue
+  revocada, expiró o ya no corresponde al empleado.
+- El refresh token contiene 32 bytes aleatorios codificados como Base64 URL
+  (43 caracteres). Solo se entrega en la cookie `zentra_refresh`, con
+  `HttpOnly`, `SameSite=Strict`, `Path=/api/auth` y `Secure` fuera del ambiente
+  `local`. En PostgreSQL solo se guarda su hash SHA-256. Cada refresh invalida
+  el token anterior y establece el siguiente en la cookie.
+- Si se presenta un refresh token ya rotado, se revoca su sesión y se responde
+  `401 session_unavailable`. Los refresh tokens inválidos, expirados o de
+  sesiones inactivas también se rechazan y la cookie se limpia.
+- La sesión tiene una duración absoluta de 7 días que no se extiende al
+  refrescar. Además, cada petición autenticada valida y actualiza la última
+  actividad: el límite es de 30 minutos para RR. HH. y 8 horas para empleados
+  y supervisores. Se aplica el rol vigente en la base de datos.
+- Las rutas `/login`, `/refresh` y `/logout` exigen que el encabezado `Origin`
+  coincida exactamente con `FRONTEND_ORIGIN`. Las rutas de sesiones requieren
+  `Authorization: Bearer <access-token>` y solo permiten listar o revocar
+  sesiones del empleado autenticado.
+- Cerrar sesión revoca la sesión asociada al refresh token. Un cambio de
+  contraseña también revoca todas las sesiones activas de la cuenta.
+
+#### Invitación, activación y restablecimiento
+
+- Los tokens de activación y restablecimiento se generan con 32 bytes
+  aleatorios, se envían en el enlace por correo y en la base de datos solo se
+  guarda su hash SHA-256. Son de un solo uso y su formato es Base64 URL de
+  43 caracteres.
+- La vigencia se lee de `organizacion.vigencia_token_activacion_horas` o
+  `organizacion.vigencia_token_restablecimiento_minutos`. Emitir un token nuevo
+  invalida el anterior que siga sin usarse para el mismo empleado y propósito.
+- La invitación solo se emite para empleados activos que aún no tienen cuenta.
+  La fila de `usuario` se crea al consumir correctamente el enlace de
+  activación; el rol inicial es `empleado`.
+- La solicitud pública de restablecimiento responde igual exista o no la
+  cuenta. El token solo se emite para una cuenta activada de un empleado
+  activo. La nueva contraseña debe ser distinta de la actual.
+- Los enlaces de activación y restablecimiento apuntan a
+  `/activate-account` y `/reset-password` en el frontend.
+
+#### Límite de intentos pendiente
+
+No hay un límite de intentos por IP para login ni para la solicitud pública de
+restablecimiento: no se configura un almacén compartido de rate limiting ni se
+usa un contador en memoria. Antes de exponer estas rutas a tráfico de
+producción, debe añadirse protección compartida o de borde.

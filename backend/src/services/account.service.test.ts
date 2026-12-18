@@ -81,9 +81,11 @@ test('activation invitation sends a link while persisting only a token hash', as
 
   await service.inviteEmployee(27)
 
-  const linkLine = sender.sent[0].text.split('\n').find((line) => line.startsWith('https://'))
+  const linkLine = sender.sent[0].text
+    .split('\n')
+    .find((line) => line.startsWith('Activar cuenta: '))
   assert.ok(linkLine)
-  const link = new URL(linkLine)
+  const link = new URL(linkLine.slice('Activar cuenta: '.length))
   const token = link.searchParams.get('token')
 
   assert.equal(link.pathname, '/activate-account')
