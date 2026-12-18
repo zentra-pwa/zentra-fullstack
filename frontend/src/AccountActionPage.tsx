@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import './AccountActionPage.css'
 
 type AccountAction = 'activate' | 'forgot-password' | 'reset-password'
@@ -36,11 +37,14 @@ export function AccountActionPage({ action }: AccountActionPageProps) {
   const [message, setMessage] = useState('')
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
-  const [token] = useState(() => new URLSearchParams(window.location.search).get('token'))
+  const [searchParams] = useSearchParams()
+  const navigate = useNavigate()
+  const [token] = useState(() => searchParams.get('token'))
 
+  // Quita el token de la URL sin salir de la pantalla ni dejarlo en el historial.
   useEffect(() => {
-    if (token) window.history.replaceState(null, '', window.location.pathname)
-  }, [token])
+    if (token) navigate({ search: '' }, { replace: true })
+  }, [token, navigate])
 
   const isForgotPassword = action === 'forgot-password'
   const title = action === 'activate'
@@ -113,7 +117,7 @@ export function AccountActionPage({ action }: AccountActionPageProps) {
 
   return (
     <main className="account-action">
-      <a className="account-action__brand" href="/">Zentra</a>
+      <Link className="account-action__brand" to="/">Zentra</Link>
       <section className="account-action__card">
         <h1>{title}</h1>
         <p className="account-action__intro">
@@ -174,9 +178,9 @@ export function AccountActionPage({ action }: AccountActionPageProps) {
         </form>
 
         {action !== 'forgot-password' && (
-          <a className="account-action__secondary" href="/forgot-password">
+          <Link className="account-action__secondary" to="/forgot-password">
             ¿Olvidaste tu contraseña?
-          </a>
+          </Link>
         )}
       </section>
     </main>
