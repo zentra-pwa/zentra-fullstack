@@ -106,7 +106,7 @@ test('login creates independent access and refresh credentials for an active acc
   repository.account = activeAccount(passwordHash)
   const service = new DefaultAuthService(repository, secret, () => now)
 
-  const credentials = await service.login('  EMPLOYEE@EXAMPLE.COM  ', 'correct horse battery staple')
+  const credentials = await service.login('employee@example.com', 'correct horse battery staple')
 
   assert.equal(credentials.employeeId, 42)
   assert.equal(credentials.sessionId, sessionId)

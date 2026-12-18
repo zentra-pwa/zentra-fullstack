@@ -51,7 +51,8 @@ VALUES (
 INSERT INTO public.escala_vacaciones (meses_servicio_desde, dias_vacaciones)
 VALUES
   (12, 14),
-  (60, 18);
+  (60, 18)
+ON CONFLICT (meses_servicio_desde) DO NOTHING;
 
 INSERT INTO public.feriado (fecha, nombre)
 VALUES ('2026-12-25', 'Navidad (demo)');

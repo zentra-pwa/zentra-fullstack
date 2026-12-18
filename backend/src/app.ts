@@ -1,4 +1,5 @@
 import express, { type ErrorRequestHandler } from 'express'
+import { MulterError } from 'multer'
 import { ZodError } from 'zod'
 import type { ApiRouterOptions } from './routes'
 import { createApiRouter } from './routes'
@@ -15,6 +16,16 @@ const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof HttpError) {
     res.status(error.status).json({
       error: { code: error.code, message: error.message },
+    })
+    return
+  }
+
+  if (error instanceof MulterError) {
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE'
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge
+        ? { code: 'file_too_large', message: 'El archivo supera el tamaño máximo de 1 MB.' }
+        : { code: 'invalid_upload', message: 'Sube un solo archivo .xlsx en el campo «file».' },
     })
     return
   }

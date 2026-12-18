@@ -10,6 +10,8 @@ import { KyselyAccountRepository } from './repositories/account.repository'
 import { DefaultAccountService } from './services/account.service'
 import { createResendEmailSenderFromEnv } from './email/resend-email'
 import { resolveAppEnv } from './config/app-env'
+import { KyselyEmployeeImportRepository } from './repositories/employee-import.repository'
+import { DefaultEmployeeImportService } from './services/employee-import.service'
 
 const PORT = process.env.PORT ?? 3000
 const { appEnv: APP_ENV, secureCookies: SECURE_COOKIES } = resolveAppEnv(process.env.APP_ENV)
@@ -34,6 +36,7 @@ const accountService = new DefaultAccountService(
   createResendEmailSenderFromEnv(),
   frontendOriginValue,
 )
+const employeeImportService = new DefaultEmployeeImportService(new KyselyEmployeeImportRepository(db))
 const authenticate = createAuthenticateMiddleware(authRepository, accessTokenSecret)
 
 const app = createApp({
@@ -41,6 +44,7 @@ const app = createApp({
   appEnv: APP_ENV,
   authService,
   authenticate,
+  employeeImportService,
   checkDatabase: async () => {
     await pool.query('select 1')
   },

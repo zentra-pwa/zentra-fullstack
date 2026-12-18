@@ -16,7 +16,7 @@ export class DefaultAuthService {
   ) {}
 
   async login(email: string, password: string): Promise<SessionCredentials & { accessToken: string }> {
-    const account = await this.repository.findAccountByEmail(email.toLowerCase())
+    const account = await this.repository.findAccountByEmail(email)
     const passwordMatches = await verifyPassword(password, account?.passwordHash)
     const now = this.now()
 

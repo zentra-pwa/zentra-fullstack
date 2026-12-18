@@ -5,9 +5,12 @@ import { createAuthRouter } from './auth.routes'
 import type { AccountService } from '../auth/account.types'
 import { createAccountRouter } from './account.routes'
 import { createSessionsRouter } from './sessions.routes'
+import type { EmployeeImportService } from '../employees/employee-import.types'
+import { createEmployeesRouter } from './employees.routes'
 
 export interface ApiRouterOptions {
   accountService: AccountService
+  employeeImportService: EmployeeImportService
   authService: AuthService
   sessionsService: SessionsService
   authenticate: RequestHandler
@@ -29,6 +32,10 @@ export function createApiRouter(options: ApiRouterOptions): Router {
   router.use(
     '/auth',
     createAccountRouter(options.accountService, options.authenticate),
+  )
+  router.use(
+    '/employees',
+    createEmployeesRouter(options.employeeImportService, options.authenticate),
   )
   router.use(
     '/auth/sessions',

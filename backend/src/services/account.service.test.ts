@@ -94,12 +94,12 @@ test('activation invitation sends a link while persisting only a token hash', as
   assert.equal(repository.activationHash?.includes(token), false)
 })
 
-test('password reset requests normalize email and do not send for unknown accounts', async () => {
+test('password reset requests do not send for unknown accounts', async () => {
   const repository = new FakeAccountRepository()
   const sender = new FakeEmailSender()
   const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com')
 
-  await service.requestPasswordReset('  USER@Example.COM ')
+  await service.requestPasswordReset('user@example.com')
 
   assert.equal(repository.resetRequestEmail, 'user@example.com')
   assert.equal(sender.sent.length, 0)

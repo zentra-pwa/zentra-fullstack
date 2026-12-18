@@ -1,3 +1,4 @@
+import { emptyEmployeeImportService } from '../employees/test-support'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { test } from 'node:test'
@@ -44,6 +45,7 @@ function buildApp(appEnvValue: string | undefined) {
   return createApp({
     accountService,
     appEnv,
+    employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate,
     checkDatabase: async () => {},
