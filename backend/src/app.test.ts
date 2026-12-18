@@ -1,3 +1,4 @@
+import { emptyEmployeeImportService } from './employees/test-support'
 import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { test } from 'node:test'
@@ -41,6 +42,7 @@ test('health reports the deployed commit, or null when it is unknown', async () 
   const build = (commit?: string) => createApp({
     accountService: emptyAccountService(),
     appEnv: 'dev',
+    employeeImportService: emptyEmployeeImportService(),
     authService: { login: async () => credentials('R'.repeat(43)), refresh: async () => credentials('N'.repeat(43)), logout: async () => {} },
     authenticate: (_req, _res, next) => next(),
     checkDatabase: async () => {},
@@ -101,6 +103,7 @@ test('login requires same-origin requests and keeps refresh token out of the JSO
   const app = createApp({
     accountService: emptyAccountService(),
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate,
     checkDatabase: async () => {},
@@ -169,6 +172,7 @@ test('session routes require authentication and revoke only through the session 
   const app = createApp({
     accountService: emptyAccountService(),
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate,
     checkDatabase: async () => {},
@@ -212,6 +216,7 @@ test('refresh rotates the cookie and logout clears it', async () => {
   const app = createApp({
     accountService: emptyAccountService(),
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate,
     checkDatabase: async () => {},
@@ -260,6 +265,7 @@ test('only RR. HH. can issue an employee invitation', async () => {
   const app = createApp({
     accountService,
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService: {
       login: async () => credentials('R'.repeat(43)),
       refresh: async () => credentials('N'.repeat(43)),
@@ -296,6 +302,7 @@ test('password reset request does not reveal provider delivery failures', async 
   const app = createApp({
     accountService,
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService: {
       login: async () => credentials('R'.repeat(43)),
       refresh: async () => credentials('N'.repeat(43)),
@@ -335,6 +342,7 @@ test('activation and password reset token endpoints accept only valid new passwo
   const app = createApp({
     accountService,
     appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
     authService: {
       login: async () => credentials('R'.repeat(43)),
       refresh: async () => credentials('N'.repeat(43)),
