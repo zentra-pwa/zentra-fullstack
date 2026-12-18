@@ -2,15 +2,15 @@
 
 ## Estado del proyecto
 
-- **Implementado:** autenticación, sesiones, invitación de empleados y restablecimiento de cuenta (ver [Autenticación del backend](#autenticación-del-backend)).
-- **Frontend:** esqueleto mínimo (React + Vite + Tailwind) con una prueba de Vitest; aún sin pantallas de negocio.
+- **Implementado (backend):** autenticación, sesiones, invitación de empleados y restablecimiento de cuenta (ver [Autenticación del backend](#autenticación-del-backend)); límite de intentos por IP y cabeceras de seguridad con `helmet`; alta masiva de empleados desde Excel (ver [Alta masiva de empleados desde Excel](#alta-masiva-de-empleados-desde-excel)).
+- **Frontend:** React + Vite + Tailwind con React Router v8 (ver [`frontend/README.md`](frontend/README.md)). Hay pantallas de cuenta (activar cuenta, recuperar y restablecer contraseña) y una página 404; aún no hay login ni pantallas de negocio, tampoco para la importación de empleados.
 - **Stack:** Node 22.22.0, backend Express + Kysely sobre PostgreSQL 17 (Supabase), frontend React + Vite.
 - **Base de datos:** las migraciones viven en `supabase/migrations` y se aplican a mano con `supabase db push`; no hay despliegue automático de migraciones. Los tipos de Kysely (`backend/src/db-types.ts`) se generan con `npm run db:types` y el CI verifica que estén al día.
 - **Hosting:** Render (frontend y backend) en `dev` y `production`, con base de datos en dos proyectos de Supabase.
 
 ## Requisitos
 
-- Node `22.22.0`, la versión de [.nvmrc](.nvmrc); el CI y Render usan la misma. `engines` acepta `>=22.13 <23`.
+- Node `22.22.0`, la versión de [.nvmrc](.nvmrc); el CI y Render usan la misma. `engines` acepta `>=22.13 <23` en el backend y `>=22.22 <23` en el frontend (lo exige React Router 8).
 - Para las pruebas de integración y de migraciones: Docker y la Supabase CLI (el CI usa la `3.5.0`).
 
 ## Desarrollo local
