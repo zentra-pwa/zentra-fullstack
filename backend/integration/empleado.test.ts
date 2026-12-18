@@ -39,3 +39,30 @@ describe('empleado.correo normalizado', () => {
     }
   })
 })
+
+describe('empleado.remoto', () => {
+  it('zentra_app inserta un empleado remoto sin ubicación y rechaza uno remoto con ubicación', async () => {
+    const base = await createEmployee(it_db.admin, { account: null })
+    const row = await it_db.admin
+      .selectFrom('empleado')
+      .select(['cargo_id', 'jornada_id', 'fecha_ingreso'])
+      .where('id', '=', base.id)
+      .executeTakeFirstOrThrow()
+    const values = (n: string, ubicacion_id: number | null) => ({
+      nombres: 'Remoto',
+      apellidos: 'Test',
+      correo: `it-remoto-${n}@example.test`,
+      documento_identidad: n.padStart(11, '8'),
+      cargo_id: row.cargo_id,
+      jornada_id: row.jornada_id,
+      fecha_ingreso: row.fecha_ingreso,
+      estado: 'activo' as const,
+      remoto: true,
+      ubicacion_id,
+    })
+
+    const ok = await it_db.app.insertInto('empleado').values(values('1', null)).returning('id').executeTakeFirstOrThrow()
+    await it_db.admin.deleteFrom('empleado').where('id', '=', ok.id).execute()
+    await assert.rejects(it_db.app.insertInto('empleado').values(values('2', 1)).execute(), { code: '23514' })
+  })
+})

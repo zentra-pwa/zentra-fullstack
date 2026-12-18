@@ -608,6 +608,7 @@ export interface Empleado {
   jornada_id: number;
   motivo_baja: MotivoBaja | null;
   nombres: string;
+  remoto: Generated<boolean>;
   telefono: string | null;
   ubicacion_id: number | null;
 }
