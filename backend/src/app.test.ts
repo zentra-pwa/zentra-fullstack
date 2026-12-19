@@ -328,6 +328,42 @@ test('password reset request does not reveal provider delivery failures', async 
   })
 })
 
+test('password reset request answers without waiting for the email, so timing does not reveal accounts', async () => {
+  const accountService: AccountService = {
+    ...emptyAccountService(),
+    // Nunca termina: si el endpoint lo esperara, la petición se quedaría colgada.
+    requestPasswordReset: () => new Promise<void>(() => {}),
+  }
+  const app = createApp({
+    accountService,
+    appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const response = await fetch(`${baseUrl}/api/auth/password/forgot`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      signal: AbortSignal.timeout(2000),
+      body: JSON.stringify({ email: 'person@example.com' }),
+    })
+    const body = await response.json() as { message: string }
+
+    assert.equal(response.status, 202)
+    assert.match(body.message, /Si la cuenta existe/)
+  })
+})
+
 test('activation and password reset token endpoints accept only valid new passwords', async () => {
   const completed: Array<{ action: string; token: string; password: string }> = []
   const accountService: AccountService = {

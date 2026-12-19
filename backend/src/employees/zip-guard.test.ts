@@ -23,3 +23,13 @@ test('rechaza datos que no son un zip o están truncados', () => {
   const zip = buildZip([{ name: 'a', data: Buffer.from('hola') }])
   assert.throws(() => assertZipIsSafe(zip.subarray(0, zip.length - 10)), ZipGuardError)
 })
+
+test('rechaza un zip que declara un tamaño descomprimido menor que el real', () => {
+  const liar = buildZip([{ name: 'xl/media/bomb.png', data: Buffer.alloc(MAX_UNCOMPRESSED_BYTES + 1), declaredSize: 100 }])
+  assert.throws(() => assertZipIsSafe(liar), ZipGuardError)
+})
+
+test('rechaza un zip que declara un tamaño descomprimido mayor que el real', () => {
+  const liar = buildZip([{ name: 'a.xml', data: Buffer.from('<x/>'), declaredSize: 5000 }])
+  assert.throws(() => assertZipIsSafe(liar), ZipGuardError)
+})
