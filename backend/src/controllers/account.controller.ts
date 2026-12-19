@@ -34,17 +34,17 @@ export function createAccountController(service: AccountService): {
     requestPasswordReset: async (req, res) => {
       const input = requestPasswordResetSchema.parse(req.body)
 
-      try {
-        await service.requestPasswordReset(input.email)
-      } catch (error) {
-        if (!(error instanceof EmailDeliveryError)) throw error
-
-        console.error('Password reset email delivery failed.', {
-          providerStatus: error.statusCode,
-        })
-      }
-
+      // Se responde antes de consultar y enviar: así el tiempo no revela si la cuenta existe.
+      // shortcut: si el proceso se reinicia en ese instante el correo se pierde; el usuario lo vuelve a pedir.
       res.status(202).json(RESET_REQUEST_ACCEPTED)
+
+      void service.requestPasswordReset(input.email).catch((error: unknown) => {
+        if (error instanceof EmailDeliveryError) {
+          console.error('Password reset email delivery failed.', { providerStatus: error.statusCode })
+          return
+        }
+        console.error('Password reset request failed:', error instanceof Error ? error.name : 'UnknownError')
+      })
     },
 
     resetPassword: async (req, res) => {
