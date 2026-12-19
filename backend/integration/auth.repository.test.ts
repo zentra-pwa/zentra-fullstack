@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { after, before, describe, it } from 'node:test'
-import { SESSION_INACTIVITY_LIMITS_MS } from '../src/auth/policy'
+import { LOGIN_MAX_FAILED_ATTEMPTS, SESSION_INACTIVITY_LIMITS_MS } from '../src/auth/policy'
 import { KyselyAuthRepository } from '../src/repositories/auth.repository'
 import {
   cleanupEmployees,
@@ -62,15 +62,15 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
       const employee = await createEmployee(it_db.admin)
       const now = new Date()
 
-      for (let i = 0; i < 5; i++) await repo.recordFailedAttempt(employee.id, now)
+      for (let i = 0; i < LOGIN_MAX_FAILED_ATTEMPTS; i++) await repo.recordFailedAttempt(employee.id, now)
       let account = await repo.findAccountByEmail(employee.email)
-      assert.equal(account?.failedAttempts, 5)
+      assert.equal(account?.failedAttempts, LOGIN_MAX_FAILED_ATTEMPTS)
       assert.ok(account?.blockedUntil && account.blockedUntil > now)
 
       // While locked, further attempts do not change the counter.
       await repo.recordFailedAttempt(employee.id, now)
       account = await repo.findAccountByEmail(employee.email)
-      assert.equal(account?.failedAttempts, 5)
+      assert.equal(account?.failedAttempts, LOGIN_MAX_FAILED_ATTEMPTS)
 
       // After the lock expires the counter starts again at 1.
       const later = new Date(now.getTime() + 16 * 60 * 1000)
