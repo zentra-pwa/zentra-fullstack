@@ -43,6 +43,7 @@ El servidor de desarrollo de Vite reenvía las solicitudes `/api` al backend loc
 | `backend` | `npm test` | Pruebas unitarias y de la app Express, sin base de datos. |
 | `backend` | `npm run build` / `npm run typecheck:integration` | Typecheck del backend y de las pruebas de integración. |
 | `backend` | `npm run test:integration` | Repositorios contra PostgreSQL real con el rol `zentra_app`. |
+| `backend` | `npm run test:integration:local` | Lo mismo, pero arranca Docker Desktop y el stack si hace falta y al terminar apaga solo lo que arrancó (conserva los datos). Requiere PowerShell 7. |
 | `backend` | `DB_TYPES_CHECK_URL=<url local> npm run db:types:check` | Falla si `db-types.ts` no coincide con las migraciones. |
 | `frontend` | `npm run lint` / `npm test` / `npm run build` | Lint, pruebas con Vitest (la de `version-plugin`) y typecheck + build. |
 | raíz | `supabase test db supabase/tests/database` | Pruebas SQL de las migraciones (con el stack local en marcha). |
