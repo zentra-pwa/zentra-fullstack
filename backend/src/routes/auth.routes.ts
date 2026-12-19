@@ -8,13 +8,13 @@ export function createAuthRouter(
   service: AuthService,
   secureCookies: boolean,
   frontendOrigin: string,
-  loginLimiter: RequestHandler,
+  loginLimiters: RequestHandler[],
 ): Router {
   const router = Router()
   const controller = createAuthController(service, secureCookies)
   const requireSameOrigin = createRequireSameOrigin(frontendOrigin)
 
-  router.post('/login', requireSameOrigin, loginLimiter, controller.login)
+  router.post('/login', requireSameOrigin, ...loginLimiters, controller.login)
   router.post('/refresh', requireSameOrigin, controller.refresh)
   router.post('/logout', requireSameOrigin, controller.logout)
 

@@ -195,8 +195,10 @@ Endpoints disponibles:
   empleado activo. Una cuenta inexistente, no activada, asociada a un empleado
   inactivo, bloqueada o con contraseña incorrecta recibe la misma respuesta
   `401 invalid_credentials`.
-- Cinco contraseñas incorrectas para una cuenta existente de un empleado
-  activo activan un bloqueo de 15 minutos. Durante el bloqueo, nuevos intentos
+- Cinco intentos fallidos de una misma IP contra un mismo correo devuelven `429`
+  durante 15 minutos, sin afectar a ese correo desde otras IPs.
+- Veinte contraseñas incorrectas (desde cualquier IP) para una cuenta existente
+  de un empleado activo activan un bloqueo de 15 minutos. Durante el bloqueo, nuevos intentos
   no aumentan el contador. Un login exitoso limpia el contador y el bloqueo;
   tras vencer un bloqueo, un nuevo intento fallido comienza el contador otra
   vez.
@@ -257,7 +259,7 @@ Endpoints disponibles:
 
   | Ruta | Límite por IP | Cuenta |
   |---|---|---|
-  | `POST /auth/login` | 10 / 15 min | solo intentos fallidos |
+  | `POST /auth/login` | 10 / 15 min, y 5 / 15 min por IP + correo | solo intentos fallidos |
   | `POST /auth/password/forgot` | 10 / hora | todas (cada una envía un correo) |
   | `POST /auth/password/reset` y `/auth/activation/confirm` | 10 / 15 min, compartido | solo intentos fallidos |
 

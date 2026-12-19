@@ -10,7 +10,9 @@ import type { AuthRateLimits } from './middleware/rate-limit'
 
 const frontendOrigin = 'http://localhost:5173'
 const rule = { limit: 2, windowMs: 60_000 }
-const limits: AuthRateLimits = { login: rule, forgotPassword: rule, token: rule }
+const limits: AuthRateLimits = { login: rule, loginAccount: rule, forgotPassword: rule, token: rule }
+// Límite por IP holgado para observar solo el de IP + correo.
+const accountOnly: AuthRateLimits = { ...limits, login: { limit: 50, windowMs: 60_000 } }
 const token = 'A'.repeat(43)
 const password = 'a-long-enough-password'
 
@@ -19,7 +21,7 @@ interface Behaviour {
   resetFails: boolean
 }
 
-function build(behaviour: Behaviour, trustProxy?: false | string[]) {
+function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits = limits) {
   const authService: AuthService = {
     login: async () => {
       if (behaviour.loginFails) throw new HttpError(401, 'invalid_credentials', 'Credenciales inválidas.')
@@ -47,7 +49,7 @@ function build(behaviour: Behaviour, trustProxy?: false | string[]) {
     authenticate: (_req, _res, next) => next(),
     checkDatabase: async () => {},
     frontendOrigin,
-    rateLimits: limits,
+    rateLimits,
     secureCookies: false,
     sessionsService: { list: async () => [], revoke: async () => {} },
     trustProxy,
@@ -75,13 +77,14 @@ const post = (baseUrl: string, path: string, body: unknown, headers: Record<stri
     body: JSON.stringify(body),
   })
 
-const login = (baseUrl: string, headers?: Record<string, string>) =>
-  post(baseUrl, '/api/auth/login', { email: 'a@example.com', password }, headers)
+const login = (baseUrl: string, headers?: Record<string, string>, email = 'a@example.com') =>
+  post(baseUrl, '/api/auth/login', { email, password }, headers)
 
 test('login blocks an IP after too many failed attempts with 429, Retry-After and the API error format', async () => {
   await withServer(build({ loginFails: true, resetFails: false }), async (baseUrl) => {
-    assert.equal((await login(baseUrl)).status, 401)
-    assert.equal((await login(baseUrl)).status, 401)
+    // Correos distintos: así quien corta es el límite por IP y no el de IP + correo.
+    assert.equal((await login(baseUrl, {}, 'b@example.com')).status, 401)
+    assert.equal((await login(baseUrl, {}, 'c@example.com')).status, 401)
 
     const blocked = await login(baseUrl)
     assert.equal(blocked.status, 429)
@@ -89,6 +92,25 @@ test('login blocks an IP after too many failed attempts with 429, Retry-After an
     const body = await blocked.json() as { error: { code: string; message: string } }
     assert.equal(body.error.code, 'too_many_requests')
     assert.match(body.error.message, /Demasiados intentos/)
+  })
+})
+
+test('login limits each IP and email pair, ignoring case and spaces, without affecting other emails', async () => {
+  await withServer(build({ loginFails: true, resetFails: false }, false, accountOnly), async (baseUrl) => {
+    assert.equal((await login(baseUrl)).status, 401)
+    assert.equal((await login(baseUrl, {}, ' A@Example.COM ')).status, 401)
+    assert.equal((await login(baseUrl)).status, 429)
+    assert.equal((await login(baseUrl, {}, 'b@example.com')).status, 401)
+  })
+})
+
+test('an attacker who exhausts an email from one IP does not block it from another IP', async () => {
+  await withServer(build({ loginFails: true, resetFails: false }, ['loopback'], accountOnly), async (baseUrl) => {
+    const from = (ip: string) => login(baseUrl, { 'x-forwarded-for': ip })
+    assert.equal((await from('203.0.113.1')).status, 401)
+    assert.equal((await from('203.0.113.1')).status, 401)
+    assert.equal((await from('203.0.113.1')).status, 429)
+    assert.equal((await from('203.0.113.2')).status, 401)
   })
 })
 
