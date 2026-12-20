@@ -1,4 +1,4 @@
-import { Check, CircleCheck, Lock, Unlink } from 'lucide-react'
+import { Check, Lock, Unlink } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { isPasswordValid, MIN_PASSWORD_LENGTH, passwordChecks } from './password-policy'
@@ -87,8 +87,8 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
     return (
       <AuthLayout key="done" title={copy.doneTitle} subtitle={copy.doneSubtitle}>
         <div role="status" className={stateClass}>
-          <span className="flex size-16 items-center justify-center self-center rounded-2xl bg-primary-fixed text-primary">
-            <CircleCheck className="size-8" {...iconProps} />
+          <span className="flex size-24 items-center justify-center self-center rounded-full border-[6px] border-emerald-100 bg-emerald-50 text-emerald-500">
+            <Check className="size-10" strokeWidth={3} aria-hidden />
           </span>
           <Link to="/login" className={primaryButtonClass}>Iniciar sesión</Link>
         </div>
