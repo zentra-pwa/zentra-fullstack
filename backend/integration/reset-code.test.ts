@@ -7,7 +7,7 @@ import { verifyPassword } from '../src/security/passwords'
 import { DefaultAccountService } from '../src/services/account.service'
 import { cleanupEmployees, connectIntegrationDb, createEmployee, type IntegrationDb, type TestEmployee } from './support'
 
-const NEW_PASSWORD = 'a brand new secure password'
+const NEW_PASSWORD = 'A brand new secure password 7'
 const invalid = { code: 'invalid_reset_code' }
 
 let it_db: IntegrationDb

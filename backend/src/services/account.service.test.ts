@@ -165,8 +165,8 @@ test('unknown account tokens are rejected before bcrypt work', async () => {
   repository.resetTokenUsable = false
   const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
 
-  await assert.rejects(service.activateAccount('A'.repeat(43), 'a secure password'))
-  await assert.rejects(service.resetPassword('B'.repeat(43), 'another safe password'))
+  await assert.rejects(service.activateAccount('A'.repeat(43), 'A secure password 7'))
+  await assert.rejects(service.resetPassword('B'.repeat(43), 'Another safe password 7'))
 
   assert.equal(repository.activationPasswordHash, undefined)
   assert.equal(repository.resetPasswordHash, undefined)
@@ -174,7 +174,7 @@ test('unknown account tokens are rejected before bcrypt work', async () => {
 
 test('password reset rejects the current password without consuming its token', async () => {
   const repository = new FakeAccountRepository()
-  const password = 'the current secure password'
+  const password = 'The current secure password 7'
   repository.currentPasswordHash = await bcrypt.hash(password, 4)
   const sender = new FakeEmailSender()
   const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
@@ -194,18 +194,18 @@ test('password reset rejects the current password without consuming its token', 
 
 test('password reset accepts a different password', async () => {
   const repository = new FakeAccountRepository()
-  repository.currentPasswordHash = await bcrypt.hash('the current secure password', 4)
+  repository.currentPasswordHash = await bcrypt.hash('The current secure password 7', 4)
   const sender = new FakeEmailSender()
   const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
 
-  await service.resetPassword('B'.repeat(43), 'a different secure password')
+  await service.resetPassword('B'.repeat(43), 'A different secure password 7')
 
   assert.equal(sender.sent.length, 1)
   assert.equal(sender.sent[0].to, 'employee@example.com')
   assert.equal(sender.sent[0].subject, 'Tu contraseña de Zentra cambió')
 
   assert.equal(
-    await bcrypt.compare('a different secure password', repository.resetPasswordHash ?? ''),
+    await bcrypt.compare('A different secure password 7', repository.resetPasswordHash ?? ''),
     true,
   )
 })
@@ -214,7 +214,7 @@ test('account activation stores a bcrypt hash and consumes only the token hash',
   const repository = new FakeAccountRepository()
   const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
   const token = 'A'.repeat(43)
-  const password = 'a secure password'
+  const password = 'A secure password 7'
 
   await service.activateAccount(token, password)
 
@@ -251,8 +251,8 @@ test('a correct code is exchanged for a reset token, a wrong one is rejected', a
   await assert.rejects(service.verifyResetCode('employee@example.com', '000000'), { code: 'invalid_reset_code' })
 })
 
-const CURRENT = 'the current secure password'
-const NEXT = 'a different secure password'
+const CURRENT = 'The current secure password 7'
+const NEXT = 'A different secure password 7'
 
 async function changeSetup() {
   const repository = new FakeAccountRepository()

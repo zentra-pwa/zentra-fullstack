@@ -1,7 +1,8 @@
-import { Circle, CircleCheck, Lock, Unlink } from 'lucide-react'
+import { Check, CircleCheck, Lock, Unlink } from 'lucide-react'
 import { useEffect, useState, type FormEvent } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
-import { isPasswordValid, MIN_PASSWORD_LENGTH, setPasswordWithToken, type PasswordAction } from './set-password'
+import { isPasswordValid, MIN_PASSWORD_LENGTH, passwordChecks } from './password-policy'
+import { setPasswordWithToken, type PasswordAction } from './set-password'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'
 import { primaryButtonClass } from '../../../app/components/button/button-styles'
@@ -34,7 +35,9 @@ const iconProps = { strokeWidth: 1.5, 'aria-hidden': true } as const
 function Requirement({ met, children }: { met: boolean; children: string }) {
   return (
     <li className={`flex items-center gap-3 transition-colors duration-150 ${met ? 'text-tertiary' : 'text-slate-500'}`}>
-      {met ? <CircleCheck className="size-5" {...iconProps} /> : <Circle className="size-5 opacity-40" {...iconProps} />}
+      <span className={`flex size-5 shrink-0 items-center justify-center rounded-full transition-colors duration-150 ${met ? 'bg-tertiary text-white' : 'bg-slate-200 text-slate-400'}`}>
+        <Check className="size-3" strokeWidth={2.5} aria-hidden />
+      </span>
       {children}
       <span className="sr-only">{met ? ': cumplido' : ': pendiente'}</span>
     </li>
@@ -51,6 +54,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
   const navigate = useNavigate()
   const [token] = useState(() => searchParams.get('token'))
   const copy = COPY[action]
+  const checks = passwordChecks(password)
 
   // Quita el token de la URL sin salir de la pantalla ni dejarlo en el historial.
   useEffect(() => {
@@ -63,7 +67,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
     setError('')
 
     if (!isPasswordValid(password)) {
-      setError(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres y no exceder 72 bytes UTF-8.`)
+      setError(`La contraseña debe tener al menos ${MIN_PASSWORD_LENGTH} caracteres, una mayúscula y un número, sin ser una secuencia ni una contraseña común, y no exceder 72 bytes UTF-8.`)
       return
     }
 
@@ -128,8 +132,11 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
           onChange={(event) => setConfirmation(event.target.value)}
         />
         <ul className="flex flex-col gap-3 rounded-xl bg-slate-50 p-5 text-sm">
-          <Requirement met={[...password].length >= MIN_PASSWORD_LENGTH}>{`Al menos ${MIN_PASSWORD_LENGTH} caracteres`}</Requirement>
-          <Requirement met={confirmation !== '' && password === confirmation}>Las contraseñas coinciden</Requirement>
+          <Requirement met={checks.length}>{`Al menos ${MIN_PASSWORD_LENGTH} caracteres`}</Requirement>
+          <Requirement met={checks.uppercase}>Una letra mayúscula</Requirement>
+          <Requirement met={checks.number}>Un número</Requirement>
+          <Requirement met={checks.notObvious}>No es una secuencia ni una contraseña común</Requirement>
+          <Requirement met={confirmation !== '' && password === confirmation}>Las dos contraseñas coinciden</Requirement>
         </ul>
         {error && <FormAlert tone="error">{error}</FormAlert>}
         <div className="mt-3 flex flex-col gap-4">

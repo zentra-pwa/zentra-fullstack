@@ -1,11 +1,10 @@
 import { z } from 'zod'
 import { emailSchema } from './email.schema'
+import { isNewPasswordValid } from '../security/password-policy'
 import { isBcryptPasswordLengthValid } from '../security/passwords'
 
 const accountTokenSchema = z.string().regex(/^[A-Za-z0-9_-]{43}$/)
-const newPasswordSchema = z.string()
-  .refine((password) => [...password].length >= 12)
-  .refine(isBcryptPasswordLengthValid)
+const newPasswordSchema = z.string().refine(isNewPasswordValid)
 
 export const invitationParamsSchema = z.object({
   employeeId: z.coerce.number().int().positive(),

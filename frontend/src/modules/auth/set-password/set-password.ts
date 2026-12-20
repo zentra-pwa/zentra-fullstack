@@ -1,13 +1,5 @@
 import { CONNECTION_ERROR, getErrorMessage } from '../../../api/errors'
 
-export const MIN_PASSWORD_LENGTH = 12
-
-const encoder = new TextEncoder()
-
-/** Misma política que el backend: mínimo de caracteres y el límite de bytes de bcrypt. */
-export const isPasswordValid = (password: string) =>
-  [...password].length >= MIN_PASSWORD_LENGTH && encoder.encode(password).length <= 72
-
 const PATHS = {
   activate: '/api/auth/activation/confirm',
   reset: '/api/auth/password/reset',

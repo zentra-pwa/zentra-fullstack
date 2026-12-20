@@ -191,9 +191,12 @@ Endpoints disponibles:
 - El correo de login se recorta, valida como email y se normaliza a minúsculas.
   La contraseña de login no puede estar vacía y debe caber en el límite de
   72 bytes UTF-8 de bcrypt.
-- Para activar una cuenta o restablecer la contraseña se requieren al menos
-  12 caracteres y no más de 72 bytes UTF-8. La contraseña se almacena con
-  bcrypt (12 rondas); no se devuelve su hash.
+- Toda contraseña nueva (activar, restablecer o cambiar) requiere al menos
+  12 caracteres, una mayúscula y un número, y no más de 72 bytes UTF-8. Se
+  rechazan las obvias: secuencias, repeticiones y palabras comunes, también
+  acompañadas de un año. La contraseña se almacena con bcrypt (12 rondas); no
+  se devuelve su hash. El login no aplica estas reglas, así que las cuentas
+  existentes siguen entrando.
 - El login solo crea una sesión para una cuenta activada y asociada a un
   empleado activo. Una cuenta inexistente, no activada, asociada a un empleado
   inactivo, bloqueada o con contraseña incorrecta recibe la misma respuesta

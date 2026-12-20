@@ -34,10 +34,10 @@ describe('dev-link', () => {
 
     const activation = await createActivationLink(it_db.app)
     email = activation.email
-    await service.activateAccount(activation.token, 'the first secure password')
+    await service.activateAccount(activation.token, 'The first secure password 7')
 
     const reset = await createResetLink(it_db.app, activation.email)
-    await service.resetPassword(reset.token, 'the second secure password')
+    await service.resetPassword(reset.token, 'The second secure password 7')
 
     await assert.rejects(createResetLink(it_db.app, 'nadie@example.test'))
   })

@@ -226,7 +226,7 @@ describe('cadena completa: importar → invitar → activar → login', () => {
     assert.ok(link)
     const token = new URL(link.slice('Activar cuenta: '.length)).searchParams.get('token')!
 
-    const password = 'una contraseña muy segura 123'
+    const password = 'Una contraseña muy segura 123'
     await accounts.activateAccount(token, password)
 
     const auth = new DefaultAuthService(new KyselyAuthRepository(it_db.app), 'x'.repeat(32))

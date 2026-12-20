@@ -437,19 +437,19 @@ test('activation and password reset token endpoints accept only valid new passwo
     const activation = await fetch(`${baseUrl}/api/auth/activation/confirm`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'A'.repeat(43), password: 'a secure password' }),
+      body: JSON.stringify({ token: 'A'.repeat(43), password: 'A secure password 7' }),
     })
     assert.equal(activation.status, 204)
 
     const reset = await fetch(`${baseUrl}/api/auth/password/reset`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'B'.repeat(43), password: 'another safe password' }),
+      body: JSON.stringify({ token: 'B'.repeat(43), password: 'Another safe password 7' }),
     })
     assert.equal(reset.status, 204)
     assert.deepEqual(completed, [
-      { action: 'activate', token: 'A'.repeat(43), password: 'a secure password' },
-      { action: 'reset', token: 'B'.repeat(43), password: 'another safe password' },
+      { action: 'activate', token: 'A'.repeat(43), password: 'A secure password 7' },
+      { action: 'reset', token: 'B'.repeat(43), password: 'Another safe password 7' },
     ])
   })
 })

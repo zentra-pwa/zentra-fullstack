@@ -5,9 +5,9 @@ import { createActivationEmail, createPasswordChangedEmail, createPasswordResetC
 import { hashAccountToken, isAccountTokenFormatValid, createAccountToken } from '../security/account-tokens'
 import {
   hashPassword,
-  isBcryptPasswordLengthValid,
   verifyPassword,
 } from '../security/passwords'
+import { isNewPasswordValid } from '../security/password-policy'
 import { createResetCode, hashResetCode } from '../security/reset-codes'
 
 const TOKEN_UNAVAILABLE = new HttpError(
@@ -23,7 +23,7 @@ const INVALID_RESET_CODE = new HttpError(
 const PASSWORD_REQUIREMENTS_NOT_MET = new HttpError(
   400,
   'invalid_password',
-  'La contraseña debe tener al menos 12 caracteres y no exceder 72 bytes UTF-8.',
+  'La contraseña debe tener al menos 12 caracteres, una mayúscula y un número, sin ser una secuencia ni una contraseña común, y no exceder 72 bytes UTF-8.',
 )
 const PASSWORD_REUSE_NOT_ALLOWED = new HttpError(
   400,
@@ -36,10 +36,6 @@ const INVALID_CURRENT_PASSWORD = new HttpError(
   'invalid_current_password',
   'La contraseña actual no es correcta.',
 )
-
-function isNewPasswordValid(password: string): boolean {
-  return [...password].length >= 12 && isBcryptPasswordLengthValid(password)
-}
 
 export class DefaultAccountService implements AccountService {
   constructor(

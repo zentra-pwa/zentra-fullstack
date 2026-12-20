@@ -14,7 +14,7 @@ const limits: AuthRateLimits = { login: rule, loginAccount: rule, forgotPassword
 // Límite por IP holgado para observar solo el de IP + correo.
 const accountOnly: AuthRateLimits = { ...limits, login: { limit: 50, windowMs: 60_000 } }
 const token = 'A'.repeat(43)
-const password = 'a-long-enough-password'
+const password = 'A-long-enough-password-7'
 
 interface Behaviour {
   loginFails: boolean

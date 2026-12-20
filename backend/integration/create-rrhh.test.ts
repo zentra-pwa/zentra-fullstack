@@ -59,10 +59,10 @@ describe('createRrhhAccount', () => {
       'http://localhost:5173',
       'integration-only-reset-code-secret-0123456789',
     )
-    await assert.rejects(service.resetPassword(result.resetToken, 'a brand new secure password'))
-    await service.resetPassword(again.resetToken, 'a brand new secure password')
+    await assert.rejects(service.resetPassword(result.resetToken, 'A brand new secure password 7'))
+    await service.resetPassword(again.resetToken, 'A brand new secure password 7')
 
-    assert.ok(await verifyPassword('a brand new secure password', (await account(result.employeeId)).password_hash))
+    assert.ok(await verifyPassword('A brand new secure password 7', (await account(result.employeeId)).password_hash))
     assert.equal((await createRrhhAccount(it_db.app, input)).resetToken, undefined)
   })
 

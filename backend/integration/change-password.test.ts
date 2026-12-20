@@ -21,8 +21,8 @@ import {
 
 const origin = 'http://localhost:5173'
 const secret = 'integration-only-access-token-secret-0123456789'
-const OLD = 'the old secure password'
-const NEW = 'a brand new secure password'
+const OLD = 'The old secure password 7'
+const NEW = 'A brand new secure password 7'
 
 let it_db: IntegrationDb
 let server: Server
