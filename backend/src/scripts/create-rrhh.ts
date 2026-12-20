@@ -173,6 +173,7 @@ async function main(): Promise<void> {
       unchanged: 'La cuenta ya era de RR. HH.',
     }
     console.log(`${messages[result.outcome]} (empleado ${result.employeeId}).`)
+    console.log(`Acceso al backoffice (solo desde computadora): ${new URL('/backoffice/login', frontendOrigin)}`)
     if (result.resetToken) {
       const link = new URL('/reset-password', frontendOrigin)
       link.searchParams.set('token', result.resetToken)

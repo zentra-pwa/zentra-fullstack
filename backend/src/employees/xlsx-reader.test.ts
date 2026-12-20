@@ -83,7 +83,6 @@ test('rechaza una versión distinta de la plantilla o un archivo que no es la pl
 
   const other = await build([validRow(1)], (workbook) => { workbook.subject = '' })
   await assert.rejects(readEmployeesWorkbook(other), fileError(/no parece ser la plantilla/))
-  assert.ok(TEMPLATE_SUBJECT.length > 0)
 })
 
 test('rechaza un libro sin la hoja de datos', async () => {

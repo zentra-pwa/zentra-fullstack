@@ -22,16 +22,17 @@ function credentials(token: string): SessionCredentials & { accessToken: string 
     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     refreshToken: token,
     role: 'empleado',
+    portal: 'empleado' as const,
     sessionId: 'c71b69e6-34ea-45bd-a658-7f6d2500e847',
   }
 }
 
-function buildApp(appEnvValue: string | undefined) {
+function buildApp(appEnvValue: string, onLogout: (token: string | undefined) => void) {
   const { appEnv, secureCookies } = resolveAppEnv(appEnvValue)
   const authService: AuthService = {
     login: async () => credentials(refreshToken),
     refresh: async () => credentials(nextRefreshToken),
-    logout: async () => {},
+    logout: async (token) => onLogout(token),
   }
   const sessionsService: SessionsService = { list: async () => [], revoke: async () => {} }
   const accountService: AccountService = {
@@ -104,22 +105,16 @@ function assertAttributes(cookie: ParsedCookie, secure: boolean, label: string):
   assert.equal(cookie.flags.has('secure'), secure, `${label}: Secure should be ${secure}`)
 }
 
-const environments: Array<{ appEnv: string | undefined; secure: boolean }> = [
-  { appEnv: undefined, secure: false },
+// Qué valor de APP_ENV activa Secure lo cubre config/app-env.test.ts.
+const environments = [
   { appEnv: 'local', secure: false },
   { appEnv: 'dev', secure: true },
-  { appEnv: 'production', secure: true },
 ]
 
-test('cookie path covers exactly the existing auth routes', () => {
-  for (const path of authPaths) {
-    assert.ok(path.startsWith(`${REFRESH_COOKIE_PATH}/`), `${path} is under ${REFRESH_COOKIE_PATH}`)
-  }
-})
-
 for (const { appEnv, secure } of environments) {
-  test(`APP_ENV=${appEnv ?? '(unset)'}: refresh cookie is ${secure ? 'Secure' : 'not Secure'} and the cleared cookie matches`, async () => {
-    const server = buildApp(appEnv).listen(0)
+  test(`APP_ENV=${appEnv}: refresh cookie is ${secure ? 'Secure' : 'not Secure'} and the cleared cookie matches`, async () => {
+    let logoutToken: string | undefined
+    const server = buildApp(appEnv, (token) => { logoutToken = token }).listen(0)
     await once(server, 'listening')
 
     try {
@@ -137,6 +132,8 @@ for (const { appEnv, secure } of environments) {
       assertAttributes(refresh, secure, 'refresh')
       assert.equal(login.value, refreshToken)
       assert.equal(refresh.value, nextRefreshToken)
+      assert.equal(logoutToken, refreshToken)
+      for (const path of authPaths) assert.ok(path.startsWith(`${REFRESH_COOKIE_PATH}/`), path)
 
       for (const [label, cleared] of [['logout', logout], ['refresh without cookie', rejectedRefresh]] as const) {
         assertAttributes(cleared, secure, `${label} (cleared)`)

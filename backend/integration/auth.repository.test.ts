@@ -27,9 +27,9 @@ after(async () => {
   await it_db.close()
 })
 
-async function openSession(employeeId: number) {
+async function openSession(employeeId: number, portal: 'empleado' | 'backoffice' = 'empleado') {
   const refreshHash = randomTokenHash()
-  const session = await repo.createSession(employeeId, refreshHash)
+  const session = await repo.createSession(employeeId, refreshHash, portal)
   assert.ok(session, 'session should be created')
   return { ...session, refreshHash }
 }
@@ -105,6 +105,7 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
 
       const row = await sessionRow(sessionId)
       assert.equal(row.empleado_id, employee.id)
+      assert.equal(row.portal, 'empleado')
       assert.equal(row.revocada_en, null)
       assert.equal(row.expira_absoluta_en.getTime(), expiresAt.getTime())
 
@@ -120,8 +121,8 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
       const pending = await createEmployee(it_db.admin, { account: 'not-activated' })
       const suspended = await createEmployee(it_db.admin, { state: 'suspendido' })
 
-      assert.equal(await repo.createSession(pending.id, randomTokenHash()), undefined)
-      assert.equal(await repo.createSession(suspended.id, randomTokenHash()), undefined)
+      assert.equal(await repo.createSession(pending.id, randomTokenHash(), 'empleado'), undefined)
+      assert.equal(await repo.createSession(suspended.id, randomTokenHash(), 'empleado'), undefined)
     })
   })
 
@@ -129,8 +130,8 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
     const limits = SESSION_INACTIVITY_LIMITS_MS
 
     it('rotates the token and keeps the session active', async () => {
-      const employee = await createEmployee(it_db.admin)
-      const session = await openSession(employee.id)
+      const employee = await createEmployee(it_db.admin, { role: 'rrhh' })
+      const session = await openSession(employee.id, 'backoffice')
       const next = randomTokenHash()
 
       const result = await repo.rotateRefreshToken(session.refreshHash, next, new Date(), limits)
@@ -138,6 +139,7 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
       assert.equal(result.kind, 'rotated')
       if (result.kind === 'rotated') {
         assert.equal(result.credentials.sessionId, session.sessionId)
+        assert.equal(result.credentials.portal, 'backoffice')
         assert.equal(result.credentials.employeeId, employee.id)
       }
       assert.equal((await sessionRow(session.sessionId)).revocada_en, null)
@@ -258,7 +260,7 @@ describe('KyselyAuthRepository (PostgreSQL)', () => {
 
       assert.deepEqual(result, {
         kind: 'active',
-        user: { employeeId: employee.id, role: 'supervisor', sessionId: session.sessionId },
+        user: { employeeId: employee.id, role: 'supervisor', sessionId: session.sessionId, portal: 'empleado' },
       })
       assert.equal((await sessionRow(session.sessionId)).ultima_actividad_en.getTime(), now.getTime())
     })

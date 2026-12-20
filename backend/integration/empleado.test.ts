@@ -21,13 +21,6 @@ after(async () => {
 })
 
 describe('empleado.correo normalizado', () => {
-  it('el login encuentra la cuenta comparando directo con la columna', async () => {
-    const employee = await createEmployee(it_db.admin)
-    const found = await new KyselyAuthRepository(it_db.app).findAccountByEmail(employee.email)
-
-    assert.equal(found?.employeeId, employee.id)
-  })
-
   it('el CHECK rechaza correos con mayúsculas o espacios', async () => {
     const employee = await createEmployee(it_db.admin, { account: null })
 

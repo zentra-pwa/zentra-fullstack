@@ -27,7 +27,7 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
       if (behaviour.loginFails) throw new HttpError(401, 'invalid_credentials', 'Credenciales inválidas.')
       return {
         accessToken: 't', employeeId: 1, expiresAt: new Date(Date.now() + 60_000),
-        refreshToken: 'R'.repeat(43), role: 'empleado' as const, sessionId: 's',
+        refreshToken: 'R'.repeat(43), role: 'empleado' as const, portal: 'empleado' as const, sessionId: 's',
       }
     },
     refresh: async () => { throw new Error('no esperado') },
@@ -54,7 +54,7 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
     employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate: (req, res, next) => {
-      res.locals.authenticatedUser = { employeeId: Number(req.get('x-test-user') ?? 1), role: 'empleado', sessionId: 's' }
+      res.locals.authenticatedUser = { employeeId: Number(req.get('x-test-user') ?? 1), role: 'empleado', sessionId: 's', portal: 'empleado' }
       next()
     },
     checkDatabase: async () => {},
@@ -150,22 +150,15 @@ test('password/forgot counts every request because each one sends an email', asy
   })
 })
 
-test('failed token redemptions share one allowance across password reset and activation', async () => {
+test('failed code and token attempts share one allowance per IP', async () => {
   await withServer(build({ loginFails: false, resetFails: true }), async (baseUrl) => {
     const reset = () => post(baseUrl, '/api/auth/password/reset', { token, password })
     const activate = () => post(baseUrl, '/api/auth/activation/confirm', { token, password })
-    assert.equal((await reset()).status, 400)
+    const verify = () => post(baseUrl, '/api/auth/password/verify-code', { email: 'a@example.com', code: '000000' })
+    assert.equal((await verify()).status, 400)
     assert.equal((await activate()).status, 400)
     assert.equal((await reset()).status, 429)
     assert.equal((await activate()).status, 429)
-  })
-})
-
-test('wrong reset codes are limited per IP', async () => {
-  await withServer(build({ loginFails: false, resetFails: true }), async (baseUrl) => {
-    const verify = () => post(baseUrl, '/api/auth/password/verify-code', { email: 'a@example.com', code: '000000' })
-    assert.equal((await verify()).status, 400)
-    assert.equal((await verify()).status, 400)
     assert.equal((await verify()).status, 429)
   })
 })

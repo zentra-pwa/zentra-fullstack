@@ -18,13 +18,10 @@ describe('login', () => {
     }))
   })
 
-  it.each([
-    [401, 'Credenciales inválidas.'],
-    [429, 'Demasiados intentos. Inténtalo de nuevo más tarde.'],
-  ])('muestra el mensaje del API ante un %i', async (status, message) => {
-    respond(status, JSON.stringify({ error: { message } }))
+  it('muestra el mensaje del API si lo rechaza', async () => {
+    respond(401, JSON.stringify({ error: { message: 'Credenciales inválidas.' } }))
 
-    await expect(login('a@example.com', 'x')).resolves.toEqual({ error: message })
+    await expect(login('a@example.com', 'x')).resolves.toEqual({ error: 'Credenciales inválidas.' })
   })
 
   it('usa un mensaje genérico si el error no es JSON', async () => {

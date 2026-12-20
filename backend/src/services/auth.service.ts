@@ -1,3 +1,4 @@
+import type { PortalSesion } from '../db-types'
 import { HttpError } from '../errors/http-error'
 import type { AuthRepository, SessionCredentials } from '../auth/auth.types'
 import { signAccessToken } from '../security/access-tokens'
@@ -15,7 +16,11 @@ export class DefaultAuthService {
     private readonly now: () => Date = () => new Date(),
   ) {}
 
-  async login(email: string, password: string): Promise<SessionCredentials & { accessToken: string }> {
+  async login(
+    email: string,
+    password: string,
+    portal: PortalSesion,
+  ): Promise<SessionCredentials & { accessToken: string }> {
     const account = await this.repository.findAccountByEmail(email)
     const passwordMatches = await verifyPassword(password, account?.passwordHash)
     const now = this.now()
@@ -25,6 +30,8 @@ export class DefaultAuthService {
       || account.activatedAt === null
       || account.employeeState !== 'activo'
       || !passwordMatches
+      // El backoffice responde igual que una contraseña errónea, para no revelar quién es RR. HH.
+      || (portal === 'backoffice' && account.role !== 'rrhh')
       || (account.blockedUntil !== null && account.blockedUntil.getTime() > now.getTime())
     ) {
       if (account && account.employeeState === 'activo' && !passwordMatches) {
@@ -39,6 +46,7 @@ export class DefaultAuthService {
     const session = await this.repository.createSession(
       account.employeeId,
       hashRefreshToken(refreshToken),
+      portal,
     )
 
     if (!session) throw INVALID_CREDENTIALS
@@ -53,6 +61,7 @@ export class DefaultAuthService {
       expiresAt: session.expiresAt,
       refreshToken,
       role: account.role,
+      portal,
       sessionId: session.sessionId,
     }
   }

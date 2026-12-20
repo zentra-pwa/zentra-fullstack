@@ -174,12 +174,12 @@ Endpoints disponibles:
 
 | Método | Ruta | Uso |
 | --- | --- | --- |
-| `POST` | `/api/auth/login` | Recibe `{ "email", "password" }`; devuelve un access token y establece la cookie de refresh. |
+| `POST` | `/api/auth/login` | Recibe `{ "email", "password", "portal"? }` (`empleado` por defecto o `backoffice`); devuelve un access token y establece la cookie de refresh. |
 | `POST` | `/api/auth/refresh` | Lee la cookie de refresh, la rota y devuelve un nuevo access token. Reutilizar un token rotado revoca la sesión. |
 | `POST` | `/api/auth/logout` | Revoca la sesión asociada a la cookie y la limpia; responde `204`. |
 | `GET` | `/api/auth/sessions` | Requiere Bearer; devuelve `{ "sessions": [...] }` con las sesiones activas propias. |
 | `DELETE` | `/api/auth/sessions/:sessionId` | Requiere Bearer; revoca una sesión propia y responde `204`. |
-| `POST` | `/api/auth/invitations/:employeeId` | Requiere Bearer y rol RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
+| `POST` | `/api/auth/invitations/:employeeId` | Requiere sesión de backoffice de RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
 | `POST` | `/api/auth/activation/confirm` | Recibe `{ "token", "password" }`; activa la cuenta y responde `204`. |
 | `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; envía un código de 6 dígitos y responde `202` sin revelar si existe la cuenta. |
 | `POST` | `/api/auth/password/verify-code` | Recibe `{ "email", "code" }`; si el código es válido responde `{ "token" }` para `password/reset`. |
@@ -201,6 +201,8 @@ Endpoints disponibles:
   empleado activo. Una cuenta inexistente, no activada, asociada a un empleado
   inactivo, bloqueada o con contraseña incorrecta recibe la misma respuesta
   `401 invalid_credentials`.
+- Con `portal: "backoffice"` solo entra el rol `rrhh`; cualquier otro recibe
+  ese mismo `401`, sin sesión y sin sumar intentos a la cuenta.
 - Cinco intentos fallidos de una misma IP contra un mismo correo devuelven `429`
   durante 15 minutos, sin afectar a ese correo desde otras IPs.
 - Veinte contraseñas incorrectas (desde cualquier IP) para una cuenta existente
@@ -214,7 +216,10 @@ Endpoints disponibles:
 #### Access token, refresh token y sesiones
 
 - El login y el refresh devuelven JSON con `accessToken`, `expiresIn` (900
-  segundos), `tokenType: "Bearer"` y `user` (solo `employeeId` y `role`).
+  segundos), `tokenType: "Bearer"` y `user` (`employeeId`, `role` y `portal`).
+- Cada sesión guarda el portal en el que se abrió (`sesion.portal`) y no cambia.
+  Las rutas de RR. HH. exigen rol `rrhh` **y** sesión de `backoffice`; si no,
+  responden `403`.
 - El access token es un JWT HS256 con duración de 15 minutos, emisor
   `zentra-api`, audiencia `zentra-pwa`, `sub` igual al ID del empleado y `sid`
   igual al ID de sesión. Se valida también contra la sesión en PostgreSQL en

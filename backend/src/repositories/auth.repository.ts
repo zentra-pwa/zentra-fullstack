@@ -2,6 +2,7 @@ import { sql, type Kysely, type Transaction } from 'kysely'
 import type {
   DB,
   MotivoRevocacionSesion,
+  PortalSesion,
   RolUsuario,
 } from '../db-types'
 import type {
@@ -118,7 +119,7 @@ export class KyselyAuthRepository implements AuthRepository {
       .execute()
   }
 
-  async createSession(employeeId: number, refreshTokenHash: Buffer): Promise<{
+  async createSession(employeeId: number, refreshTokenHash: Buffer, portal: PortalSesion): Promise<{
     sessionId: string
     expiresAt: Date
   } | undefined> {
@@ -137,7 +138,7 @@ export class KyselyAuthRepository implements AuthRepository {
 
       const session = await trx
         .insertInto('sesion')
-        .values({ empleado_id: employeeId })
+        .values({ empleado_id: employeeId, portal })
         .returning(['id', 'expira_absoluta_en'])
         .executeTakeFirstOrThrow()
 
@@ -176,6 +177,7 @@ export class KyselyAuthRepository implements AuthRepository {
           's.expira_absoluta_en as expiresAt',
           's.revocada_en as revokedAt',
           'rt.rotado_en as rotatedAt',
+          's.portal as portal',
           'u.rol as role',
           'e.estado as employeeState',
         ])
@@ -242,6 +244,7 @@ export class KyselyAuthRepository implements AuthRepository {
           employeeId: row.employeeId,
           role: row.role,
           sessionId: row.sessionId,
+          portal: row.portal,
           expiresAt: row.expiresAt,
         },
       }
@@ -280,6 +283,7 @@ export class KyselyAuthRepository implements AuthRepository {
           's.ultima_actividad_en as lastActivityAt',
           's.expira_absoluta_en as expiresAt',
           's.revocada_en as revokedAt',
+          's.portal as portal',
           'u.rol as role',
           'e.estado as employeeState',
         ])
@@ -324,6 +328,7 @@ export class KyselyAuthRepository implements AuthRepository {
           employeeId: row.employeeId,
           role: row.role,
           sessionId,
+          portal: row.portal,
         },
       }
     })

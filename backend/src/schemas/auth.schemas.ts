@@ -5,6 +5,7 @@ import { isBcryptPasswordLengthValid } from '../security/passwords'
 export const loginSchema = z.object({
   email: emailSchema,
   password: z.string().min(1).refine(isBcryptPasswordLengthValid),
+  portal: z.enum(['empleado', 'backoffice']).default('empleado'),
 })
 
 export const sessionIdSchema = z.string().uuid()

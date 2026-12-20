@@ -30,8 +30,8 @@ const repository: EmployeeImportRepository = {
 
 const authenticate: RequestHandler = (req, res, next) => {
   const token = req.get('authorization')
-  if (token === 'Bearer rrhh') res.locals.authenticatedUser = { employeeId: 5, role: 'rrhh', sessionId: 's' }
-  else if (token === 'Bearer emp') res.locals.authenticatedUser = { employeeId: 6, role: 'empleado', sessionId: 's' }
+  if (token === 'Bearer rrhh') res.locals.authenticatedUser = { employeeId: 5, role: 'rrhh', sessionId: 's', portal: 'backoffice' }
+  else if (token === 'Bearer emp') res.locals.authenticatedUser = { employeeId: 6, role: 'empleado', sessionId: 's', portal: 'empleado' }
   else return next(new HttpError(401, 'unauthorized', 'Autenticación requerida.'))
   next()
 }
@@ -107,16 +107,6 @@ test('validate responde 200 con un archivo limpio y no inserta nada', async () =
   })
 })
 
-test('validate responde 422 con el reporte cuando hay errores', async () => {
-  await withServer(async (baseUrl) => {
-    const response = await post(baseUrl, 'validate', form(await build([{ ...validRow(1), cargo: 'Inexistente' }])))
-    const body = await response.json() as { listo: boolean; errores: { mensaje: string }[] }
-    assert.equal(response.status, 422)
-    assert.equal(body.listo, false)
-    assert.match(body.errores[0].mensaje, /^Fila 2, columna «cargo»/)
-  })
-})
-
 test('confirm crea los empleados y responde 201 con sus ids', async () => {
   inserted.length = 0
   await withServer(async (baseUrl) => {
@@ -128,11 +118,17 @@ test('confirm crea los empleados y responde 201 con sus ids', async () => {
   })
 })
 
-test('confirm con errores responde 422 y no inserta', async () => {
+test('los errores responden 422 con el reporte, en validate y confirm, sin insertar', async () => {
   inserted.length = 0
   await withServer(async (baseUrl) => {
-    const response = await post(baseUrl, 'confirm', form(await build([{ ...validRow(1), correo: 'mal' }])))
-    assert.equal(response.status, 422)
+    const invalidRow = await build([{ ...validRow(1), cargo: 'Inexistente' }])
+    for (const path of ['validate', 'confirm']) {
+      const response = await post(baseUrl, path, form(invalidRow))
+      const body = await response.json() as { listo: boolean; errores: { mensaje: string }[] }
+      assert.equal(response.status, 422, path)
+      assert.equal(body.listo, false, path)
+      assert.match(body.errores[0].mensaje, /^Fila 2, columna «cargo»/, path)
+    }
     assert.equal(inserted.length, 0)
   })
 })

@@ -71,6 +71,8 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type OrigenMarcaje = "en_linea" | "offline";
 
+export type PortalSesion = "backoffice" | "empleado";
+
 export type PropositoToken = "activacion" | "restablecimiento";
 
 export type RolUsuario = "empleado" | "rrhh" | "supervisor";
@@ -828,6 +830,7 @@ export interface Sesion {
   expira_absoluta_en: Generated<Timestamp>;
   id: Generated<string>;
   motivo_revocacion: MotivoRevocacionSesion | null;
+  portal: Generated<PortalSesion>;
   revocada_en: Timestamp | null;
   ultima_actividad_en: Generated<Timestamp>;
 }
