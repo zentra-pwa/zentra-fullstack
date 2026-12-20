@@ -100,8 +100,9 @@ The import endpoints (`/api/employees/import/*`, RR. HH. only) write to
 using the grants it already has; no new grants are needed. Each created employee
 gets one `auditoria` row (`accion = 'crear'`, `origen = 'importacion_excel'`).
 Those rows must not contain `documento_identidad`, phone, address or birth date,
-because `auditoria` is append-only. `usuario` rows are created only by account
-activation.
+because `auditoria` is append-only. `usuario` rows are created by account
+activation, and by `backend/src/scripts/create-rrhh.ts` for the first RR. HH.
+accounts (`auditoria.origen = 'script_create_rrhh'`).
 
 ## Sessions and refresh-token history
 

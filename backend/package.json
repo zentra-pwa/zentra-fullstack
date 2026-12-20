@@ -10,6 +10,7 @@
     "test:integration:local": "pwsh -NoProfile -File scripts/test-integration.ps1",
     "typecheck:integration": "tsc -p tsconfig.integration.json",
     "start": "node dist/index.js",
+    "create-rrhh": "tsx src/scripts/create-rrhh.ts",
     "db:types": "kysely-codegen --env-file .env --out-file src/db-types.ts",
     "db:types:check": "kysely-codegen --verify --dialect postgres --url \"env(DB_TYPES_CHECK_URL)\" --out-file src/db-types.ts"
   },
