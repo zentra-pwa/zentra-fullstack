@@ -2,8 +2,8 @@ import type { ReactNode } from 'react'
 import Logo, { Isotype } from '../brand/Logo'
 
 interface ErrorScreenProps {
-  /** Lo que se ve en grande: el número del error o una palabra. */
-  code: string
+  /** Lo que se ve en grande: el número del error, una palabra o un icono. */
+  code: ReactNode
   title: string
   message: string
   /** Botón para salir de la pantalla. */
@@ -21,9 +21,9 @@ export default function ErrorScreen({ code, title, message, action }: ErrorScree
       <Logo />
 
       <main className="enter flex w-full max-w-md flex-1 flex-col items-center justify-center py-10">
-        <p className="bg-linear-to-br from-primary via-primary-container to-tertiary bg-clip-text text-8xl leading-none font-bold tracking-tighter text-transparent sm:text-9xl">
+        <div className="bg-linear-to-br from-primary via-primary-container to-tertiary bg-clip-text text-8xl leading-none font-bold tracking-tighter text-transparent sm:text-9xl">
           {code}
-        </p>
+        </div>
         <h1 className="mt-6 text-3xl font-bold tracking-tight text-balance text-primary">{title}</h1>
         <p className="mt-3 text-base leading-relaxed text-balance text-slate-500 sm:text-lg">{message}</p>
         <div className="mt-10 w-full max-w-xs">{action}</div>
