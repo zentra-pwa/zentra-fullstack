@@ -35,6 +35,7 @@ function credentials(refreshToken: string): SessionCredentials & { accessToken: 
     expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
     refreshToken,
     role: 'empleado',
+    portal: 'empleado',
     sessionId,
   }
 }
@@ -83,8 +84,12 @@ async function withServer(
 }
 
 test('login requires same-origin requests and keeps refresh token out of the JSON body', async () => {
+  let loginPortal: string | undefined
   const authService: AuthService = {
-    login: async () => credentials('R'.repeat(43)),
+    login: async (_email, _password, portal) => {
+      loginPortal = portal
+      return credentials('R'.repeat(43))
+    },
     refresh: async () => credentials('N'.repeat(43)),
     logout: async () => {},
   }
@@ -98,7 +103,7 @@ test('login requires same-origin requests and keeps refresh token out of the JSO
       return
     }
 
-    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId }
+    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId, portal: 'empleado' }
     next()
   }
   const app = createApp({
@@ -135,6 +140,8 @@ test('login requires same-origin requests and keeps refresh token out of the JSO
     assert.equal(response.status, 200)
     assert.equal(body.accessToken, 'signed-access-token')
     assert.equal('refreshToken' in body, false)
+    assert.equal(loginPortal, 'empleado')
+    assert.equal((body.user as { portal: string }).portal, 'empleado')
     // Los atributos de la cookie se comprueban en security/refresh-cookie.test.ts.
     assert.ok(cookie)
   })
@@ -165,7 +172,7 @@ test('session routes require authentication and revoke only through the session 
       return
     }
 
-    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId }
+    res.locals.authenticatedUser = { employeeId: 42, role: 'empleado', sessionId, portal: 'empleado' }
     next()
   }
   const app = createApp({
@@ -208,7 +215,8 @@ test('only RR. HH. can issue an employee invitation', async () => {
   }
   const authenticate: RequestHandler = (req, res, next) => {
     const role = req.get('x-test-role') === 'rrhh' ? 'rrhh' : 'empleado'
-    res.locals.authenticatedUser = { employeeId: 7, role, sessionId }
+    const portal = req.get('x-test-portal') === 'empleado' ? 'empleado' : 'backoffice'
+    res.locals.authenticatedUser = { employeeId: 7, role, sessionId, portal }
     next()
   }
   const app = createApp({
@@ -230,6 +238,11 @@ test('only RR. HH. can issue an employee invitation', async () => {
   await withServer(app, async (baseUrl) => {
     const denied = await fetch(`${baseUrl}/api/auth/invitations/55`, { method: 'POST' })
     assert.equal(denied.status, 403)
+    const fromEmployeePortal = await fetch(`${baseUrl}/api/auth/invitations/55`, {
+      method: 'POST',
+      headers: { 'x-test-role': 'rrhh', 'x-test-portal': 'empleado' },
+    })
+    assert.equal(fromEmployeePortal.status, 403)
     assert.equal(invitedEmployeeId, undefined)
 
     const response = await fetch(`${baseUrl}/api/auth/invitations/55`, {

@@ -27,7 +27,7 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
       if (behaviour.loginFails) throw new HttpError(401, 'invalid_credentials', 'Credenciales inválidas.')
       return {
         accessToken: 't', employeeId: 1, expiresAt: new Date(Date.now() + 60_000),
-        refreshToken: 'R'.repeat(43), role: 'empleado' as const, sessionId: 's',
+        refreshToken: 'R'.repeat(43), role: 'empleado' as const, portal: 'empleado' as const, sessionId: 's',
       }
     },
     refresh: async () => { throw new Error('no esperado') },
@@ -54,7 +54,7 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
     employeeImportService: emptyEmployeeImportService(),
     authService,
     authenticate: (req, res, next) => {
-      res.locals.authenticatedUser = { employeeId: Number(req.get('x-test-user') ?? 1), role: 'empleado', sessionId: 's' }
+      res.locals.authenticatedUser = { employeeId: Number(req.get('x-test-user') ?? 1), role: 'empleado', sessionId: 's', portal: 'empleado' }
       next()
     },
     checkDatabase: async () => {},

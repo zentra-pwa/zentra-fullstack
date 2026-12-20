@@ -230,7 +230,7 @@ describe('cadena completa: importar → invitar → activar → login', () => {
     await accounts.activateAccount(token, password)
 
     const auth = new DefaultAuthService(new KyselyAuthRepository(it_db.app), 'x'.repeat(32))
-    const session = await auth.login(correo, password)
+    const session = await auth.login(correo, password, 'empleado')
     assert.equal(session.role, 'empleado')
     assert.equal(session.employeeId, result.creados[0].id)
 

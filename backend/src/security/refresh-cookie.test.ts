@@ -22,6 +22,7 @@ function credentials(token: string): SessionCredentials & { accessToken: string 
     expiresAt: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000),
     refreshToken: token,
     role: 'empleado',
+    portal: 'empleado' as const,
     sessionId: 'c71b69e6-34ea-45bd-a658-7f6d2500e847',
   }
 }

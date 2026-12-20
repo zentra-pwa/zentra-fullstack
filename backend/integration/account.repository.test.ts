@@ -144,7 +144,7 @@ describe('KyselyAccountRepository (PostgreSQL)', () => {
     it('replaces the password, resets lockout, revokes sessions and consumes the token', async () => {
       const employee = await createEmployee(it_db.admin)
       const auth = new KyselyAuthRepository(it_db.app)
-      const session = await auth.createSession(employee.id, randomTokenHash())
+      const session = await auth.createSession(employee.id, randomTokenHash(), 'empleado')
       assert.ok(session)
       await auth.recordFailedAttempt(employee.id, new Date())
       const hash = tokenHash()

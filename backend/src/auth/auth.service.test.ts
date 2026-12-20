@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import bcrypt from 'bcrypt'
+import type { PortalSesion } from '../db-types'
 import type {
   ActiveSession,
   AuthRepository,
@@ -23,6 +24,7 @@ class FakeAuthRepository implements AuthRepository {
   resetCount = 0
   createdEmployeeId: number | undefined
   createdTokenHash: Buffer | undefined
+  createdPortal: string | undefined
   rotatedFromHash: Buffer | undefined
   rotatedToHash: Buffer | undefined
   refreshResult: RefreshResult = { kind: 'rejected' }
@@ -44,12 +46,13 @@ class FakeAuthRepository implements AuthRepository {
     this.resetCount += 1
   }
 
-  async createSession(employeeId: number, refreshTokenHash: Buffer): Promise<{
+  async createSession(employeeId: number, refreshTokenHash: Buffer, portal: PortalSesion): Promise<{
     sessionId: string
     expiresAt: Date
   }> {
     this.createdEmployeeId = employeeId
     this.createdTokenHash = refreshTokenHash
+    this.createdPortal = portal
     return {
       sessionId,
       expiresAt: new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000),
@@ -106,7 +109,7 @@ test('login creates independent access and refresh credentials for an active acc
   repository.account = activeAccount(passwordHash)
   const service = new DefaultAuthService(repository, secret, () => now)
 
-  const credentials = await service.login('employee@example.com', 'correct horse battery staple')
+  const credentials = await service.login('employee@example.com', 'correct horse battery staple', 'empleado')
 
   assert.equal(credentials.employeeId, 42)
   assert.equal(credentials.sessionId, sessionId)
@@ -129,7 +132,7 @@ test('invalid credentials use the same error and increment the account failure c
   const service = new DefaultAuthService(repository, secret, () => now)
 
   await assert.rejects(
-    service.login('employee@example.com', 'wrong password'),
+    service.login('employee@example.com', 'wrong password', 'empleado'),
     (error: unknown) => {
       assert.equal((error as { status?: number }).status, 401)
       assert.equal((error as { code?: string }).code, 'invalid_credentials')
@@ -152,9 +155,29 @@ test('inactive, pending and locked accounts cannot obtain a session, even with t
     repository.account = { ...activeAccount(passwordHash), ...overrides }
     const service = new DefaultAuthService(repository, secret, () => now)
 
-    await assert.rejects(service.login('employee@example.com', 'correct password'), label)
+    await assert.rejects(service.login('employee@example.com', 'correct password', 'empleado'), label)
     assert.equal(repository.createdEmployeeId, undefined, label)
     assert.equal(repository.failedAttempts, 0, label)
+  }
+})
+
+test('the backoffice only opens a session for RR. HH., without counting a failed attempt', async () => {
+  const passwordHash = await bcrypt.hash('correct password', 4)
+
+  for (const role of ['empleado', 'supervisor', 'rrhh'] as const) {
+    const repository = new FakeAuthRepository()
+    repository.account = { ...activeAccount(passwordHash), role }
+    const service = new DefaultAuthService(repository, secret, () => now)
+    const login = service.login('employee@example.com', 'correct password', 'backoffice')
+
+    if (role === 'rrhh') {
+      assert.equal((await login).portal, 'backoffice')
+      assert.equal(repository.createdPortal, 'backoffice')
+    } else {
+      await assert.rejects(login, { status: 401, code: 'invalid_credentials' }, role)
+      assert.equal(repository.createdEmployeeId, undefined, role)
+      assert.equal(repository.failedAttempts, 0, role)
+    }
   }
 })
 
@@ -166,6 +189,7 @@ test('refresh returns the exact new opaque token whose hash is persisted', async
       employeeId: 42,
       role: 'empleado',
       sessionId,
+      portal: 'empleado',
       expiresAt: new Date(now.getTime() + 60_000),
     },
   }
@@ -202,6 +226,7 @@ test('session listing scopes the query and applies the current role inactivity l
     employeeId: 42,
     role: 'rrhh',
     sessionId,
+    portal: 'backoffice',
   })
 
   assert.equal(repository.listedEmployeeId, 42)
@@ -213,7 +238,7 @@ test('revoking a listed session always scopes the operation to the authenticated
   const repository = new FakeAuthRepository()
   const service = new DefaultSessionsService(repository, () => now)
 
-  await service.revoke({ employeeId: 42, role: 'empleado', sessionId }, sessionId)
+  await service.revoke({ employeeId: 42, role: 'empleado', sessionId, portal: 'empleado' }, sessionId)
 
   assert.deepEqual(repository.revokedSession, { employeeId: 42, sessionId })
 })

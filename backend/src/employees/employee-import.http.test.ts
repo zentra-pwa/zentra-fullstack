@@ -30,8 +30,8 @@ const repository: EmployeeImportRepository = {
 
 const authenticate: RequestHandler = (req, res, next) => {
   const token = req.get('authorization')
-  if (token === 'Bearer rrhh') res.locals.authenticatedUser = { employeeId: 5, role: 'rrhh', sessionId: 's' }
-  else if (token === 'Bearer emp') res.locals.authenticatedUser = { employeeId: 6, role: 'empleado', sessionId: 's' }
+  if (token === 'Bearer rrhh') res.locals.authenticatedUser = { employeeId: 5, role: 'rrhh', sessionId: 's', portal: 'backoffice' }
+  else if (token === 'Bearer emp') res.locals.authenticatedUser = { employeeId: 6, role: 'empleado', sessionId: 's', portal: 'empleado' }
   else return next(new HttpError(401, 'unauthorized', 'Autenticación requerida.'))
   next()
 }
