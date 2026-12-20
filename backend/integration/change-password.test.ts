@@ -21,8 +21,8 @@ import {
 
 const origin = 'http://localhost:5173'
 const secret = 'integration-only-access-token-secret-0123456789'
-const OLD = 'the old secure password'
-const NEW = 'a brand new secure password'
+const OLD = 'The old secure password 7'
+const NEW = 'A brand new secure password 7'
 
 let it_db: IntegrationDb
 let server: Server
@@ -35,7 +35,7 @@ before(async () => {
   accounts = new KyselyAccountRepository(it_db.app)
   const auth = new KyselyAuthRepository(it_db.app)
   const app = createApp({
-    accountService: new DefaultAccountService(accounts, { send: async ({ to }) => { sentTo.push(to) } }, origin),
+    accountService: new DefaultAccountService(accounts, { send: async ({ to }) => { sentTo.push(to) } }, origin, secret),
     appEnv: 'local',
     authService: new DefaultAuthService(auth, secret),
     authenticate: createAuthenticateMiddleware(auth, secret),

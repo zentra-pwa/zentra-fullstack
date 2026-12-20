@@ -1,12 +1,17 @@
 import type { RouteObject } from 'react-router'
-import { AccountActionPage } from './AccountActionPage'
+import { SetPasswordPage } from './modules/auth/set-password/SetPasswordPage'
+import { ForgotPasswordPage } from './modules/auth/forgot-password/ForgotPasswordPage'
 import App from './App'
+import { LoginPage } from './modules/auth/login/LoginPage'
+import { VerifyCodePage } from './modules/auth/verify-code/VerifyCodePage'
 import { NotFoundPage } from './NotFoundPage'
 
 export const routes: RouteObject[] = [
   { path: '/', element: <App /> },
-  { path: '/activate-account', element: <AccountActionPage action="activate" /> },
-  { path: '/forgot-password', element: <AccountActionPage action="forgot-password" /> },
-  { path: '/reset-password', element: <AccountActionPage action="reset-password" /> },
+  { path: '/login', element: <LoginPage /> },
+  { path: '/activate-account', element: <SetPasswordPage action="activate" /> },
+  { path: '/forgot-password', element: <ForgotPasswordPage /> },
+  { path: '/verify-code', element: <VerifyCodePage /> },
+  { path: '/reset-password', element: <SetPasswordPage action="reset" /> },
   { path: '*', element: <NotFoundPage /> },
 ]

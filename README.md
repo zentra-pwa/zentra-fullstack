@@ -181,7 +181,8 @@ Endpoints disponibles:
 | `DELETE` | `/api/auth/sessions/:sessionId` | Requiere Bearer; revoca una sesión propia y responde `204`. |
 | `POST` | `/api/auth/invitations/:employeeId` | Requiere Bearer y rol RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
 | `POST` | `/api/auth/activation/confirm` | Recibe `{ "token", "password" }`; activa la cuenta y responde `204`. |
-| `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; solicita el enlace y responde `202` sin revelar si existe la cuenta. |
+| `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; envía un código de 6 dígitos y responde `202` sin revelar si existe la cuenta. |
+| `POST` | `/api/auth/password/verify-code` | Recibe `{ "email", "code" }`; si el código es válido responde `{ "token" }` para `password/reset`. |
 | `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas, envía un correo de aviso y responde `204`. |
 | `POST` | `/api/auth/password/change` | Requiere Bearer; recibe `{ "currentPassword", "newPassword" }`, revoca las demás sesiones y los enlaces de restablecimiento pendientes, envía un correo de aviso y responde `204`. |
 
@@ -190,9 +191,12 @@ Endpoints disponibles:
 - El correo de login se recorta, valida como email y se normaliza a minúsculas.
   La contraseña de login no puede estar vacía y debe caber en el límite de
   72 bytes UTF-8 de bcrypt.
-- Para activar una cuenta o restablecer la contraseña se requieren al menos
-  12 caracteres y no más de 72 bytes UTF-8. La contraseña se almacena con
-  bcrypt (12 rondas); no se devuelve su hash.
+- Toda contraseña nueva (activar, restablecer o cambiar) requiere al menos
+  12 caracteres, una mayúscula y un número, y no más de 72 bytes UTF-8. Se
+  rechazan las obvias: secuencias, repeticiones y palabras comunes, también
+  acompañadas de un año. La contraseña se almacena con bcrypt (12 rondas); no
+  se devuelve su hash. El login no aplica estas reglas, así que las cuentas
+  existentes siguen entrando.
 - El login solo crea una sesión para una cuenta activada y asociada a un
   empleado activo. Una cuenta inexistente, no activada, asociada a un empleado
   inactivo, bloqueada o con contraseña incorrecta recibe la misma respuesta
@@ -238,9 +242,14 @@ Endpoints disponibles:
 #### Invitación, activación y restablecimiento
 
 - Los tokens de activación y restablecimiento se generan con 32 bytes
-  aleatorios, se envían en el enlace por correo y en la base de datos solo se
-  guarda su hash SHA-256. Son de un solo uso y su formato es Base64 URL de
-  43 caracteres.
+  aleatorios y en la base de datos solo se guarda su hash SHA-256. Son de un
+  solo uso y su formato es Base64 URL de 43 caracteres. El de activación viaja
+  en el enlace del correo.
+- Para restablecer la contraseña el correo lleva un **código de 6 dígitos**, del
+  que se guarda un HMAC-SHA256 con clave derivada de `ACCESS_TOKEN_SECRET`.
+  `password/verify-code` lo canjea por el token de 43 caracteres. Cinco intentos
+  fallidos (`token_cuenta.intentos_fallidos`) anulan el código, y una cuenta
+  recibe como máximo cinco por hora; pasado el tope no se envía nada.
 - La vigencia se lee de `organizacion.vigencia_token_activacion_horas` o
   `organizacion.vigencia_token_restablecimiento_minutos`. Emitir un token nuevo
   invalida el anterior que siga sin usarse para el mismo empleado y propósito.
@@ -250,8 +259,9 @@ Endpoints disponibles:
 - La solicitud pública de restablecimiento responde igual exista o no la
   cuenta. El token solo se emite para una cuenta activada de un empleado
   activo. La nueva contraseña debe ser distinta de la actual.
-- Los enlaces de activación y restablecimiento apuntan a
-  `/activate-account` y `/reset-password` en el frontend.
+- El enlace de activación apunta a `/activate-account` en el frontend.
+  `/reset-password` recibe el token que devuelve `password/verify-code`; los
+  scripts `create-rrhh` y `dev-link` imprimen ese enlace directamente.
 
 #### Límite de intentos por IP y cabeceras de seguridad
 
@@ -263,7 +273,7 @@ Endpoints disponibles:
   |---|---|---|
   | `POST /auth/login` | 10 / 15 min, y 5 / 15 min por IP + correo | solo intentos fallidos |
   | `POST /auth/password/forgot` | 10 / hora | todas (cada una envía un correo) |
-  | `POST /auth/password/reset` y `/auth/activation/confirm` | 10 / 15 min, compartido | solo intentos fallidos |
+  | `POST /auth/password/verify-code`, `/auth/password/reset` y `/auth/activation/confirm` | 10 / 15 min, compartido | solo intentos fallidos |
   | `POST /auth/password/change` | 5 / 15 min, por usuario (no por IP) | solo intentos fallidos |
 
   Los intentos exitosos no cuentan para que una oficina con una sola IP pública

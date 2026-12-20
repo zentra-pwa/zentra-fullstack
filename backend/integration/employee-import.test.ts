@@ -219,14 +219,14 @@ describe('cadena completa: importar → invitar → activar → login', () => {
     assert.equal(again.kind, 'invalid')
 
     const sender = new CapturingSender()
-    const accounts = new DefaultAccountService(new KyselyAccountRepository(it_db.app), sender, 'https://frontend.example.com')
+    const accounts = new DefaultAccountService(new KyselyAccountRepository(it_db.app), sender, 'https://frontend.example.com', 'integration-only-reset-code-secret-0123456789')
     await accounts.inviteEmployee(result.creados[0].id)
 
     const link = sender.sent[0].text.split('\n').find((line) => line.startsWith('Activar cuenta: '))
     assert.ok(link)
     const token = new URL(link.slice('Activar cuenta: '.length)).searchParams.get('token')!
 
-    const password = 'una contraseña muy segura 123'
+    const password = 'Una contraseña muy segura 123'
     await accounts.activateAccount(token, password)
 
     const auth = new DefaultAuthService(new KyselyAuthRepository(it_db.app), 'x'.repeat(32))

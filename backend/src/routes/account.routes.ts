@@ -16,6 +16,7 @@ export function createAccountRouter(
   router.post('/invitations/:employeeId', authenticate, requireRrhh, controller.invite)
   router.post('/activation/confirm', limiters.token, controller.activate)
   router.post('/password/forgot', limiters.forgotPassword, controller.requestPasswordReset)
+  router.post('/password/verify-code', limiters.token, controller.verifyResetCode)
   router.post('/password/reset', limiters.token, controller.resetPassword)
   router.post('/password/change', authenticate, limiters.changePassword, controller.changePassword)
 

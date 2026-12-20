@@ -13,6 +13,8 @@ interface AccountEmailContent {
   securityNote: string
   /** false cuando el enlace es una página normal y no un token de un solo uso. */
   oneTimeLink?: boolean
+  /** Si viene, el correo muestra el código en lugar del botón; `link` solo sirve para el logo. */
+  code?: string
 }
 
 function escapeHtml(value: string): string {
@@ -34,6 +36,7 @@ function createAccountEmail({
   actionLabel,
   securityNote,
   oneTimeLink = true,
+  code,
 }: AccountEmailContent): OutgoingEmail {
   const safeName = escapeHtml(name)
   const safeLink = escapeHtml(link)
@@ -48,7 +51,7 @@ function createAccountEmail({
     '',
     description,
     '',
-    `${actionLabel}: ${link}`,
+    code ? `${actionLabel}: ${code}` : `${actionLabel}: ${link}`,
     '',
     ...(oneTimeLink ? ['Este enlace solo puede utilizarse una vez y vence después de un tiempo limitado.', ''] : []),
     securityNote,
@@ -57,6 +60,9 @@ function createAccountEmail({
     '',
     `© ${year} Zentra. Todos los derechos reservados.`,
   ].join('\n')
+  const actionHtml = code
+    ? `<p style="margin:0 0 8px;font-size:13px;color:#496b83">${safeActionLabel}</p><p style="margin:0;font-size:32px;font-weight:700;letter-spacing:8px;color:#17334f">${escapeHtml(code)}</p>`
+    : `<a href="${safeLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 24px;border-radius:6px;background-color:#17334f;color:#ffffff;font-size:15px;font-weight:600;line-height:1.4;text-align:center;text-decoration:none">${safeActionLabel}</a>`
   const html = `<!doctype html>
 <html lang="es">
   <head>
@@ -97,7 +103,7 @@ function createAccountEmail({
                       <tbody>
                         <tr>
                           <td style="padding:0 0 25px">
-                            <a href="${safeLink}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:14px 24px;border-radius:6px;background-color:#17334f;color:#ffffff;font-size:15px;font-weight:600;line-height:1.4;text-align:center;text-decoration:none">${safeActionLabel}</a>
+                            ${actionHtml}
                           </td>
                         </tr>
                       </tbody>
@@ -146,20 +152,23 @@ export function createActivationEmail(
   })
 }
 
-export function createPasswordResetEmail(
+export function createPasswordResetCodeEmail(
   to: string,
   name: string,
+  code: string,
   link: string,
 ): OutgoingEmail {
   return createAccountEmail({
     to,
     name,
     link,
-    subject: 'Restablece tu contraseña de Zentra',
+    code,
+    subject: 'Tu código para restablecer la contraseña de Zentra',
     title: 'Restablece tu contraseña',
-    description: 'Recibimos una solicitud para restablecer la contraseña de tu cuenta de Zentra. Usa el botón de abajo para elegir una contraseña nueva.',
-    actionLabel: 'Restablecer contraseña',
-    securityNote: 'Si no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual no cambiará.',
+    description: 'Recibimos una solicitud para restablecer la contraseña de tu cuenta de Zentra. Escribe este código en la pantalla donde lo pediste.',
+    actionLabel: 'Código de verificación',
+    securityNote: 'El código vence en poco tiempo y solo puede usarse una vez. No lo compartas con nadie. Si no lo solicitaste, ignora este correo: tu contraseña no cambiará.',
+    oneTimeLink: false,
   })
 }
 

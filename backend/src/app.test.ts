@@ -23,6 +23,7 @@ function emptyAccountService(): AccountService {
     inviteEmployee: async () => {},
     activateAccount: async () => {},
     requestPasswordReset: async () => {},
+    verifyResetCode: async () => 'T'.repeat(43),
     resetPassword: async () => {},
     changePassword: async () => {},
   }
@@ -365,6 +366,38 @@ test('password reset request answers without waiting for the email, so timing do
   })
 })
 
+test('verify-code returns the reset token without caching it and rejects malformed codes', async () => {
+  const app = createApp({
+    accountService: emptyAccountService(),
+    appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const verify = (code: string) => fetch(`${baseUrl}/api/auth/password/verify-code`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'person@example.com', code }),
+    })
+    assert.equal((await verify('12345')).status, 400)
+
+    const response = await verify('123456')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await response.json(), { token: 'T'.repeat(43) })
+  })
+})
+
 test('activation and password reset token endpoints accept only valid new passwords', async () => {
   const completed: Array<{ action: string; token: string; password: string }> = []
   const accountService: AccountService = {
@@ -404,19 +437,19 @@ test('activation and password reset token endpoints accept only valid new passwo
     const activation = await fetch(`${baseUrl}/api/auth/activation/confirm`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'A'.repeat(43), password: 'a secure password' }),
+      body: JSON.stringify({ token: 'A'.repeat(43), password: 'A secure password 7' }),
     })
     assert.equal(activation.status, 204)
 
     const reset = await fetch(`${baseUrl}/api/auth/password/reset`, {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ token: 'B'.repeat(43), password: 'another safe password' }),
+      body: JSON.stringify({ token: 'B'.repeat(43), password: 'Another safe password 7' }),
     })
     assert.equal(reset.status, 204)
     assert.deepEqual(completed, [
-      { action: 'activate', token: 'A'.repeat(43), password: 'a secure password' },
-      { action: 'reset', token: 'B'.repeat(43), password: 'another safe password' },
+      { action: 'activate', token: 'A'.repeat(43), password: 'A secure password 7' },
+      { action: 'reset', token: 'B'.repeat(43), password: 'Another safe password 7' },
     ])
   })
 })

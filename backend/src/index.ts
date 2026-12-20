@@ -37,6 +37,7 @@ const accountService = new DefaultAccountService(
   accountRepository,
   createResendEmailSenderFromEnv(),
   frontendOriginValue,
+  accessTokenSecret,
 )
 const employeeImportService = new DefaultEmployeeImportService(new KyselyEmployeeImportRepository(db))
 const authenticate = createAuthenticateMiddleware(authRepository, accessTokenSecret)

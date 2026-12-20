@@ -1046,6 +1046,7 @@ export interface TokenCuenta {
   creado_en: Generated<Timestamp>;
   empleado_id: number;
   id: Generated<number>;
+  intentos_fallidos: Generated<number>;
   proposito: PropositoToken;
   token_hash: string;
   usado_en: Timestamp | null;

@@ -7,6 +7,7 @@ import {
   invitationParamsSchema,
   requestPasswordResetSchema,
   resetPasswordSchema,
+  verifyResetCodeSchema,
 } from '../schemas/account.schemas'
 
 const RESET_REQUEST_ACCEPTED = {
@@ -17,6 +18,7 @@ export function createAccountController(service: AccountService): {
   invite: RequestHandler
   activate: RequestHandler
   requestPasswordReset: RequestHandler
+  verifyResetCode: RequestHandler
   resetPassword: RequestHandler
   changePassword: RequestHandler
 } {
@@ -47,6 +49,12 @@ export function createAccountController(service: AccountService): {
         }
         console.error('Password reset request failed:', error instanceof Error ? error.name : 'UnknownError')
       })
+    },
+
+    verifyResetCode: async (req, res) => {
+      const input = verifyResetCodeSchema.parse(req.body)
+      const token = await service.verifyResetCode(input.email, input.code)
+      res.set('Cache-Control', 'no-store').json({ token })
     },
 
     resetPassword: async (req, res) => {

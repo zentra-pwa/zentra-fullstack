@@ -7,7 +7,10 @@ import type {
 } from '../auth/account.types'
 import type { EmailSender, OutgoingEmail } from '../email/resend-email'
 import { hashAccountToken } from '../security/account-tokens'
+import { hashResetCode } from '../security/reset-codes'
 import { DefaultAccountService } from './account.service'
+
+const SECRET = 'unit-test-reset-code-secret-0123456789'
 
 class FakeAccountRepository implements AccountRepository {
   activationRecipient: AccountTokenRecipient | undefined = {
@@ -41,6 +44,23 @@ class FakeAccountRepository implements AccountRepository {
   async completeActivation(_tokenHash: string, passwordHash: string): Promise<boolean> {
     this.activationPasswordHash = passwordHash
     return this.activationResult
+  }
+
+  resetCodeRecipient: AccountTokenRecipient | undefined
+  issuedCode: { code: string; hash: string } | undefined
+  redeemed: { email: string; codeHash: string; tokenHash: string } | undefined
+  redeemResult = true
+
+  async issuePasswordResetCode(email: string, createCandidate: (employeeId: number) => { code: string; hash: string }) {
+    this.resetRequestEmail = email
+    if (!this.resetCodeRecipient) return undefined
+    this.issuedCode = createCandidate(27)
+    return { ...this.resetCodeRecipient, code: this.issuedCode.code }
+  }
+
+  async redeemPasswordResetCode(email: string, hashCode: (employeeId: number) => string, tokenHash: string) {
+    this.redeemed = { email, codeHash: hashCode(27), tokenHash }
+    return this.redeemResult
   }
 
   async getPasswordAccountForResetToken() {
@@ -96,6 +116,7 @@ test('activation invitation sends a link while persisting only a token hash', as
     repository,
     sender,
     'https://frontend.example.com',
+    SECRET,
   )
 
   await service.inviteEmployee(27)
@@ -116,7 +137,7 @@ test('activation invitation sends a link while persisting only a token hash', as
 test('password reset requests do not send for unknown accounts', async () => {
   const repository = new FakeAccountRepository()
   const sender = new FakeEmailSender()
-  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
 
   await service.requestPasswordReset('user@example.com')
 
@@ -126,7 +147,7 @@ test('password reset requests do not send for unknown accounts', async () => {
 
 test('account activation enforces the password policy before persisting a hash', async () => {
   const repository = new FakeAccountRepository()
-  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
 
   await assert.rejects(
     service.activateAccount('A'.repeat(43), 'short'),
@@ -142,10 +163,10 @@ test('unknown account tokens are rejected before bcrypt work', async () => {
   const repository = new FakeAccountRepository()
   repository.activationTokenUsable = false
   repository.resetTokenUsable = false
-  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
 
-  await assert.rejects(service.activateAccount('A'.repeat(43), 'a secure password'))
-  await assert.rejects(service.resetPassword('B'.repeat(43), 'another safe password'))
+  await assert.rejects(service.activateAccount('A'.repeat(43), 'A secure password 7'))
+  await assert.rejects(service.resetPassword('B'.repeat(43), 'Another safe password 7'))
 
   assert.equal(repository.activationPasswordHash, undefined)
   assert.equal(repository.resetPasswordHash, undefined)
@@ -153,10 +174,10 @@ test('unknown account tokens are rejected before bcrypt work', async () => {
 
 test('password reset rejects the current password without consuming its token', async () => {
   const repository = new FakeAccountRepository()
-  const password = 'the current secure password'
+  const password = 'The current secure password 7'
   repository.currentPasswordHash = await bcrypt.hash(password, 4)
   const sender = new FakeEmailSender()
-  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
 
   await assert.rejects(
     service.resetPassword('B'.repeat(43), password),
@@ -173,27 +194,27 @@ test('password reset rejects the current password without consuming its token', 
 
 test('password reset accepts a different password', async () => {
   const repository = new FakeAccountRepository()
-  repository.currentPasswordHash = await bcrypt.hash('the current secure password', 4)
+  repository.currentPasswordHash = await bcrypt.hash('The current secure password 7', 4)
   const sender = new FakeEmailSender()
-  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
 
-  await service.resetPassword('B'.repeat(43), 'a different secure password')
+  await service.resetPassword('B'.repeat(43), 'A different secure password 7')
 
   assert.equal(sender.sent.length, 1)
   assert.equal(sender.sent[0].to, 'employee@example.com')
   assert.equal(sender.sent[0].subject, 'Tu contraseña de Zentra cambió')
 
   assert.equal(
-    await bcrypt.compare('a different secure password', repository.resetPasswordHash ?? ''),
+    await bcrypt.compare('A different secure password 7', repository.resetPasswordHash ?? ''),
     true,
   )
 })
 
 test('account activation stores a bcrypt hash and consumes only the token hash', async () => {
   const repository = new FakeAccountRepository()
-  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
   const token = 'A'.repeat(43)
-  const password = 'a secure password'
+  const password = 'A secure password 7'
 
   await service.activateAccount(token, password)
 
@@ -204,14 +225,40 @@ test('account activation stores a bcrypt hash and consumes only the token hash',
   )
 })
 
-const CURRENT = 'the current secure password'
-const NEXT = 'a different secure password'
+test('password reset sends a code and stores only its keyed hash', async () => {
+  const repository = new FakeAccountRepository()
+  repository.resetCodeRecipient = { employeeEmail: 'employee@example.com', employeeName: 'Ada Employee' }
+  const sender = new FakeEmailSender()
+  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
+
+  await service.requestPasswordReset('employee@example.com')
+
+  const { code, hash } = repository.issuedCode!
+  assert.ok(sender.sent[0].text.includes(`Código de verificación: ${code}`))
+  assert.equal(hash, hashResetCode(SECRET, 27, code))
+})
+
+test('a correct code is exchanged for a reset token, a wrong one is rejected', async () => {
+  const repository = new FakeAccountRepository()
+  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com', SECRET)
+
+  const token = await service.verifyResetCode('employee@example.com', '123456')
+
+  assert.equal(repository.redeemed?.codeHash, hashResetCode(SECRET, 27, '123456'))
+  assert.equal(repository.redeemed?.tokenHash, hashAccountToken(token))
+
+  repository.redeemResult = false
+  await assert.rejects(service.verifyResetCode('employee@example.com', '000000'), { code: 'invalid_reset_code' })
+})
+
+const CURRENT = 'The current secure password 7'
+const NEXT = 'A different secure password 7'
 
 async function changeSetup() {
   const repository = new FakeAccountRepository()
   repository.currentPasswordHash = await bcrypt.hash(CURRENT, 4)
   const sender = new FakeEmailSender()
-  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com')
+  const service = new DefaultAccountService(repository, sender, 'https://frontend.example.com', SECRET)
   return { repository, sender, service }
 }
 

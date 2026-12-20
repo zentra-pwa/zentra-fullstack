@@ -14,7 +14,7 @@ const limits: AuthRateLimits = { login: rule, loginAccount: rule, forgotPassword
 // Límite por IP holgado para observar solo el de IP + correo.
 const accountOnly: AuthRateLimits = { ...limits, login: { limit: 50, windowMs: 60_000 } }
 const token = 'A'.repeat(43)
-const password = 'a-long-enough-password'
+const password = 'A-long-enough-password-7'
 
 interface Behaviour {
   loginFails: boolean
@@ -37,6 +37,10 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
     inviteEmployee: async () => {},
     activateAccount: async () => { throw new HttpError(400, 'invalid_token', 'Token inválido.') },
     requestPasswordReset: async () => {},
+    verifyResetCode: async () => {
+      if (behaviour.resetFails) throw new HttpError(400, 'invalid_reset_code', 'No.')
+      return token
+    },
     resetPassword: async () => {
       if (behaviour.resetFails) throw new HttpError(400, 'invalid_token', 'Token inválido.')
     },
@@ -154,6 +158,15 @@ test('failed token redemptions share one allowance across password reset and act
     assert.equal((await activate()).status, 400)
     assert.equal((await reset()).status, 429)
     assert.equal((await activate()).status, 429)
+  })
+})
+
+test('wrong reset codes are limited per IP', async () => {
+  await withServer(build({ loginFails: false, resetFails: true }), async (baseUrl) => {
+    const verify = () => post(baseUrl, '/api/auth/password/verify-code', { email: 'a@example.com', code: '000000' })
+    assert.equal((await verify()).status, 400)
+    assert.equal((await verify()).status, 400)
+    assert.equal((await verify()).status, 429)
   })
 })
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   createActivationEmail,
-  createPasswordResetEmail,
+  createPasswordResetCodeEmail,
 } from './account-email-content'
 
 test('activation email renders the branded Spanish template and escapes dynamic HTML', () => {
@@ -24,19 +24,17 @@ test('activation email renders the branded Spanish template and escapes dynamic 
   assert.ok(email.text.includes(`Activar cuenta: ${link}`))
 })
 
-test('password reset email explains the action and what happens if it was not requested', () => {
-  const link = 'https://zentra.example/reset-password?token=abc'
-  const email = createPasswordResetEmail(
+test('password reset email shows the code instead of a link', () => {
+  const email = createPasswordResetCodeEmail(
     'employee@example.com',
     'Ana',
-    link,
+    '012345',
+    'https://zentra.example/forgot-password',
   )
 
-  assert.equal(email.subject, 'Restablece tu contraseña de Zentra')
-  assert.match(email.html, /Restablece tu contraseña/)
-  assert.match(email.html, /Tu contraseña actual no cambiará/)
-  assert.match(email.html, /href="https:\/\/zentra\.example\/reset-password\?token=abc"/)
-  assert.doesNotMatch(email.html, /copia y pega este enlace|>\s*https:\/\/zentra\.example\/reset-password\?/)
-  assert.ok(email.text.includes(`Restablecer contraseña: ${link}`))
-  assert.match(email.text, /Tu contraseña actual no cambiará/)
+  assert.equal(email.subject, 'Tu código para restablecer la contraseña de Zentra')
+  assert.match(email.html, />012345</)
+  assert.doesNotMatch(email.html, /<a href="https:|token=/)
+  assert.ok(email.text.includes('Código de verificación: 012345'))
+  assert.match(email.text, /tu contraseña no cambiará/)
 })
