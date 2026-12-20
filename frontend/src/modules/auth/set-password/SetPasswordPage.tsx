@@ -1,5 +1,5 @@
-import { Check, Lock, Unlink } from 'lucide-react'
-import { useEffect, useState, type FormEvent } from 'react'
+import { Check, CircleCheck, Lock, Unlink } from 'lucide-react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router'
 import { isPasswordValid, MIN_PASSWORD_LENGTH, passwordChecks } from './password-policy'
 import { setPasswordWithToken, type PasswordAction } from './set-password'
@@ -16,7 +16,8 @@ const COPY = {
     subtitle: 'Crea tu contraseña para empezar a usar Zentra.',
     submit: 'Activar cuenta',
     doneTitle: 'Cuenta activada',
-    doneSubtitle: 'Ya puedes iniciar sesión con tu correo y tu contraseña nueva.',
+    doneHeading: 'Todo listo',
+    doneMessage: 'Ya puedes iniciar sesión en Zentra con tu correo y tu contraseña nueva.',
     noToken: 'Abre el enlace del correo de invitación. Si ya no funciona, pide a RR. HH. que te envíe otro.',
   },
   reset: {
@@ -24,13 +25,36 @@ const COPY = {
     subtitle: 'Elige una que no hayas usado en esta cuenta.',
     submit: 'Guardar contraseña',
     doneTitle: 'Contraseña actualizada',
-    doneSubtitle: 'Cerramos tus sesiones abiertas. Inicia sesión con tu contraseña nueva.',
+    doneHeading: 'Cambio realizado',
+    doneMessage: 'Ya puedes iniciar sesión en Zentra con tu contraseña nueva.',
     noToken: 'Pide un código nuevo para cambiar tu contraseña.',
   },
 }
 
 const stateClass = 'flex flex-col gap-8 transition-[opacity,scale] duration-200 ease-out starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100'
 const iconProps = { strokeWidth: 1.5, 'aria-hidden': true } as const
+
+const NOTICE_TONES = {
+  success: { box: 'border-emerald-100 bg-emerald-50/60', icon: 'bg-emerald-100 text-emerald-700' },
+  neutral: { box: 'border-slate-200 bg-slate-50', icon: 'bg-primary-fixed text-primary' },
+}
+
+function Notice({ tone, icon, title, children }: {
+  tone: keyof typeof NOTICE_TONES
+  icon: ReactNode
+  title: string
+  children: string
+}) {
+  return (
+    <div className={`flex items-start gap-4 rounded-2xl border p-5 ${NOTICE_TONES[tone].box}`}>
+      <span className={`flex size-11 shrink-0 items-center justify-center rounded-xl ${NOTICE_TONES[tone].icon}`}>{icon}</span>
+      <div className="flex flex-col gap-1">
+        <h2 className="text-base font-semibold text-primary">{title}</h2>
+        <p className="text-sm leading-relaxed text-slate-600">{children}</p>
+      </div>
+    </div>
+  )
+}
 
 function Requirement({ met, children }: { met: boolean; children: string }) {
   return (
@@ -85,11 +109,18 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
 
   if (isDone) {
     return (
-      <AuthLayout key="done" title={copy.doneTitle} subtitle={copy.doneSubtitle}>
+      <AuthLayout key="done" title={copy.doneTitle}>
         <div role="status" className={stateClass}>
-          <span className="flex size-24 items-center justify-center self-center rounded-full border-[6px] border-emerald-100 bg-emerald-50 text-emerald-500">
-            <Check className="size-10" strokeWidth={3} aria-hidden />
-          </span>
+          <div className="flex flex-col gap-4">
+            <Notice tone="success" icon={<CircleCheck className="size-6" {...iconProps} />} title={copy.doneHeading}>
+              {copy.doneMessage}
+            </Notice>
+            {action === 'reset' && (
+              <Notice tone="neutral" icon={<Lock className="size-6" {...iconProps} />} title="Sesiones cerradas">
+                Por seguridad, cerramos las sesiones abiertas en tus dispositivos y navegadores.
+              </Notice>
+            )}
+          </div>
           <Link to="/login" className={primaryButtonClass}>Iniciar sesión</Link>
         </div>
       </AuthLayout>

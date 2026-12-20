@@ -3,7 +3,7 @@ import Logo, { Isotype } from '../../../app/components/brand/Logo'
 
 interface AuthLayoutProps {
   title: string
-  subtitle: string
+  subtitle?: string
   children: ReactNode
 }
 
@@ -32,7 +32,8 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
               <Logo />
             </div>
             <h1 className="text-center text-3xl font-bold tracking-tight text-balance text-primary sm:text-4xl">{title}</h1>
-            <p className="mt-3 mb-10 text-center text-base leading-relaxed text-balance wrap-break-word text-slate-500 sm:text-lg">{subtitle}</p>
+            {subtitle && <p className="mt-3 text-center text-base leading-relaxed text-balance wrap-break-word text-slate-500 sm:text-lg">{subtitle}</p>}
+            <div className="h-10" />
             {children}
           </div>
 
