@@ -8,7 +8,7 @@ import type { AuthRateLimiters } from '../middleware/rate-limit'
 export function createAccountRouter(
   service: AccountService,
   authenticate: RequestHandler,
-  limiters: Pick<AuthRateLimiters, 'forgotPassword' | 'token'>,
+  limiters: Pick<AuthRateLimiters, 'changePassword' | 'forgotPassword' | 'token'>,
 ): Router {
   const router = Router()
   const controller = createAccountController(service)
@@ -17,6 +17,7 @@ export function createAccountRouter(
   router.post('/activation/confirm', limiters.token, controller.activate)
   router.post('/password/forgot', limiters.forgotPassword, controller.requestPasswordReset)
   router.post('/password/reset', limiters.token, controller.resetPassword)
+  router.post('/password/change', authenticate, limiters.changePassword, controller.changePassword)
 
   return router
 }

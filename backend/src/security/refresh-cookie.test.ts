@@ -39,6 +39,7 @@ function buildApp(appEnvValue: string | undefined) {
     activateAccount: async () => {},
     requestPasswordReset: async () => {},
     resetPassword: async () => {},
+    changePassword: async () => {},
   }
   const authenticate: RequestHandler = (_req, _res, next) => next()
 

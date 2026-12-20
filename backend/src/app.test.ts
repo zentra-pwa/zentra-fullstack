@@ -24,6 +24,7 @@ function emptyAccountService(): AccountService {
     activateAccount: async () => {},
     requestPasswordReset: async () => {},
     resetPassword: async () => {},
+    changePassword: async () => {},
   }
 }
 

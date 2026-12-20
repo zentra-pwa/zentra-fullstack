@@ -60,6 +60,23 @@ class FakeAccountRepository implements AccountRepository {
     this.resetPasswordHash = passwordHash
     return this.resetResult
   }
+
+  changeResult = true
+  changedWith: { employeeId: number; sessionId: string; newHash: string } | undefined
+
+  async getPasswordHash(): Promise<string | undefined> {
+    return this.currentPasswordHash
+  }
+
+  async changePassword(
+    employeeId: number,
+    sessionId: string,
+    _currentPasswordHash: string,
+    newHash: string,
+  ): Promise<boolean> {
+    this.changedWith = { employeeId, sessionId, newHash }
+    return this.changeResult
+  }
 }
 
 class FakeEmailSender implements EmailSender {
@@ -176,4 +193,50 @@ test('account activation stores a bcrypt hash and consumes only the token hash',
     await bcrypt.compare(password, repository.activationPasswordHash ?? ''),
     true,
   )
+})
+
+const CURRENT = 'the current secure password'
+const NEXT = 'a different secure password'
+
+async function changeSetup() {
+  const repository = new FakeAccountRepository()
+  repository.currentPasswordHash = await bcrypt.hash(CURRENT, 4)
+  const service = new DefaultAccountService(repository, new FakeEmailSender(), 'https://frontend.example.com')
+  return { repository, service }
+}
+
+test('password change stores a bcrypt hash for the authenticated session', async () => {
+  const { repository, service } = await changeSetup()
+
+  await service.changePassword(7, 'session-1', CURRENT, NEXT)
+
+  assert.equal(repository.changedWith?.employeeId, 7)
+  assert.equal(repository.changedWith?.sessionId, 'session-1')
+  assert.equal(await bcrypt.compare(NEXT, repository.changedWith?.newHash ?? ''), true)
+})
+
+test('password change rejects bad input without writing', async () => {
+  const { repository, service } = await changeSetup()
+
+  for (const [current, next, code] of [
+    ['wrong password value', NEXT, 'invalid_current_password'],
+    [CURRENT, 'short', 'invalid_password'],
+    [CURRENT, 'x'.repeat(73), 'invalid_password'],
+    [CURRENT, CURRENT, 'password_reuse'],
+  ]) {
+    await assert.rejects(service.changePassword(7, 's', current, next), { code })
+  }
+  assert.equal(repository.changedWith, undefined)
+})
+
+test('password change fails for an unusable account or a concurrent change', async () => {
+  const { repository, service } = await changeSetup()
+
+  repository.changeResult = false
+  await assert.rejects(service.changePassword(7, 's', CURRENT, NEXT), { code: 'invalid_current_password' })
+
+  repository.currentPasswordHash = undefined
+  repository.changedWith = undefined
+  await assert.rejects(service.changePassword(7, 's', CURRENT, NEXT), { code: 'invalid_current_password' })
+  assert.equal(repository.changedWith, undefined)
 })

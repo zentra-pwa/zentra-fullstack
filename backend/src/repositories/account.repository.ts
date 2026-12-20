@@ -248,4 +248,61 @@ export class KyselyAccountRepository implements AccountRepository {
       return true
     })
   }
+
+  async getPasswordHash(employeeId: number): Promise<string | undefined> {
+    const account = await this.db
+      .selectFrom('usuario as u')
+      .innerJoin('empleado as e', 'e.id', 'u.empleado_id')
+      .select('u.password_hash as passwordHash')
+      .where('u.empleado_id', '=', employeeId)
+      .where('u.activado_en', 'is not', null)
+      .where('e.estado', '=', 'activo')
+      .executeTakeFirst()
+
+    return account?.passwordHash
+  }
+
+  async changePassword(
+    employeeId: number,
+    sessionId: string,
+    currentPasswordHash: string,
+    newPasswordHash: string,
+  ): Promise<boolean> {
+    return this.db.transaction().execute(async (trx) => {
+      const updated = await trx
+        .updateTable('usuario')
+        .set({
+          password_hash: newPasswordHash,
+          intentos_fallidos: 0,
+          bloqueado_hasta: null,
+        })
+        .where('empleado_id', '=', employeeId)
+        .where('password_hash', '=', currentPasswordHash)
+        .executeTakeFirst()
+
+      if (updated.numUpdatedRows === 0n) return false
+
+      await trx
+        .updateTable('sesion')
+        .set({
+          revocada_en: sql<Date>`GREATEST(creada_en, now())`,
+          motivo_revocacion: 'password_change',
+        })
+        .where('empleado_id', '=', employeeId)
+        .where('id', '!=', sessionId)
+        .where('revocada_en', 'is', null)
+        .execute()
+
+      // Un enlace de restablecimiento pedido antes del cambio ya no debe servir.
+      await trx
+        .updateTable('token_cuenta')
+        .set({ usado_en: sql<Date>`now()` })
+        .where('empleado_id', '=', employeeId)
+        .where('proposito', '=', 'restablecimiento')
+        .where('usado_en', 'is', null)
+        .execute()
+
+      return true
+    })
+  }
 }

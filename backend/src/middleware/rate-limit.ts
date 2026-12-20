@@ -17,6 +17,8 @@ export interface AuthRateLimits {
   forgotPassword: RateLimitRule
   /** Intentos fallidos de canje de token (activación y restablecimiento) por IP. */
   token: RateLimitRule
+  /** Cambios de contraseña fallidos por usuario: frena adivinar la actual con un token robado. */
+  changePassword: RateLimitRule
 }
 
 const MINUTE = 60_000
@@ -27,12 +29,15 @@ export const DEFAULT_AUTH_RATE_LIMITS: AuthRateLimits = {
   loginAccount: { limit: 5, windowMs: 15 * MINUTE },
   forgotPassword: { limit: 10, windowMs: 60 * MINUTE },
   token: { limit: 10, windowMs: 15 * MINUTE },
+  changePassword: { limit: 5, windowMs: 15 * MINUTE },
 }
 
 export interface AuthRateLimiters {
   login: RequestHandler[]
   forgotPassword: RequestHandler
   token: RequestHandler
+  /** Va después de `authenticate`: usa el usuario autenticado como clave. */
+  changePassword: RequestHandler
 }
 
 function createRateLimiter(
@@ -58,6 +63,9 @@ const ipAndEmailKey: Options['keyGenerator'] = (req) => {
   return `${ipKeyGenerator(req.ip ?? '')}|${email.success ? email.data : ''}`
 }
 
+const employeeKey: Options['keyGenerator'] = (_req, res) =>
+  String(res.locals.authenticatedUser.employeeId)
+
 export function createAuthRateLimiters(limits: AuthRateLimits = DEFAULT_AUTH_RATE_LIMITS): AuthRateLimiters {
   return {
     login: [
@@ -66,5 +74,6 @@ export function createAuthRateLimiters(limits: AuthRateLimits = DEFAULT_AUTH_RAT
     ],
     forgotPassword: createRateLimiter(limits.forgotPassword, false),
     token: createRateLimiter(limits.token, true),
+    changePassword: createRateLimiter(limits.changePassword, true, employeeKey),
   }
 }

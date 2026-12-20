@@ -20,6 +20,11 @@ export const requestPasswordResetSchema = z.object({
   email: emailSchema,
 })
 
+export const changePasswordSchema = z.object({
+  currentPassword: z.string().min(1).refine(isBcryptPasswordLengthValid),
+  newPassword: newPasswordSchema,
+})
+
 export const resetPasswordSchema = z.object({
   token: accountTokenSchema,
   password: newPasswordSchema,

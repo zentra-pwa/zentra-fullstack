@@ -16,6 +16,14 @@ export interface AccountRepository {
     tokenHash: string,
   ): Promise<AccountTokenRecipient | undefined>
   completePasswordReset(tokenHash: string, passwordHash: string): Promise<boolean>
+  getPasswordHash(employeeId: number): Promise<string | undefined>
+  /** Devuelve false si el hash guardado ya no es `currentPasswordHash`. */
+  changePassword(
+    employeeId: number,
+    sessionId: string,
+    currentPasswordHash: string,
+    newPasswordHash: string,
+  ): Promise<boolean>
 }
 
 export interface AccountService {
@@ -23,4 +31,10 @@ export interface AccountService {
   activateAccount(token: string, password: string): Promise<void>
   requestPasswordReset(email: string): Promise<void>
   resetPassword(token: string, password: string): Promise<void>
+  changePassword(
+    employeeId: number,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void>
 }

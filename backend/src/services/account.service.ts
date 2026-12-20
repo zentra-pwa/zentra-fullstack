@@ -25,6 +25,12 @@ const PASSWORD_REUSE_NOT_ALLOWED = new HttpError(
   'La nueva contraseña debe ser diferente a tu contraseña actual.',
 )
 
+const INVALID_CURRENT_PASSWORD = new HttpError(
+  400,
+  'invalid_current_password',
+  'La contraseña actual no es correcta.',
+)
+
 function isNewPasswordValid(password: string): boolean {
   return [...password].length >= 12 && isBcryptPasswordLengthValid(password)
 }
@@ -101,6 +107,31 @@ export class DefaultAccountService implements AccountService {
     const reset = await this.repository.completePasswordReset(tokenHash, await hashPassword(password))
 
     if (!reset) throw TOKEN_UNAVAILABLE
+  }
+
+  async changePassword(
+    employeeId: number,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (!isNewPasswordValid(newPassword)) throw PASSWORD_REQUIREMENTS_NOT_MET
+
+    const currentHash = await this.repository.getPasswordHash(employeeId)
+    if (!currentHash || !await verifyPassword(currentPassword, currentHash)) {
+      throw INVALID_CURRENT_PASSWORD
+    }
+    if (newPassword === currentPassword) throw PASSWORD_REUSE_NOT_ALLOWED
+
+    const changed = await this.repository.changePassword(
+      employeeId,
+      sessionId,
+      currentHash,
+      await hashPassword(newPassword),
+    )
+
+    // Otra petición cambió la contraseña entre la verificación y la escritura.
+    if (!changed) throw INVALID_CURRENT_PASSWORD
   }
 
   private createLink(path: string, token: string): string {

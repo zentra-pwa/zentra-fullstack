@@ -10,7 +10,7 @@ import type { AuthRateLimits } from './middleware/rate-limit'
 
 const frontendOrigin = 'http://localhost:5173'
 const rule = { limit: 2, windowMs: 60_000 }
-const limits: AuthRateLimits = { login: rule, loginAccount: rule, forgotPassword: rule, token: rule }
+const limits: AuthRateLimits = { login: rule, loginAccount: rule, forgotPassword: rule, token: rule, changePassword: rule }
 // Límite por IP holgado para observar solo el de IP + correo.
 const accountOnly: AuthRateLimits = { ...limits, login: { limit: 50, windowMs: 60_000 } }
 const token = 'A'.repeat(43)
@@ -40,13 +40,19 @@ function build(behaviour: Behaviour, trustProxy?: false | string[], rateLimits =
     resetPassword: async () => {
       if (behaviour.resetFails) throw new HttpError(400, 'invalid_token', 'Token inválido.')
     },
+    changePassword: async () => {
+      if (behaviour.resetFails) throw new HttpError(400, 'invalid_current_password', 'No.')
+    },
   }
   return createApp({
     accountService,
     appEnv: 'local',
     employeeImportService: emptyEmployeeImportService(),
     authService,
-    authenticate: (_req, _res, next) => next(),
+    authenticate: (req, res, next) => {
+      res.locals.authenticatedUser = { employeeId: Number(req.get('x-test-user') ?? 1), role: 'empleado', sessionId: 's' }
+      next()
+    },
     checkDatabase: async () => {},
     frontendOrigin,
     rateLimits,
@@ -156,6 +162,21 @@ test('a successful password reset does not use up the token allowance', async ()
     for (let attempt = 0; attempt < 5; attempt += 1) {
       assert.equal((await post(baseUrl, '/api/auth/password/reset', { token, password })).status, 204)
     }
+  })
+})
+
+test('failed password changes are limited per user, not per IP', async () => {
+  await withServer(build({ loginFails: false, resetFails: true }), async (baseUrl) => {
+    const change = (user: string) => post(
+      baseUrl,
+      '/api/auth/password/change',
+      { currentPassword: password, newPassword: `${password}-new` },
+      { 'x-test-user': user },
+    )
+    assert.equal((await change('1')).status, 400)
+    assert.equal((await change('1')).status, 400)
+    assert.equal((await change('1')).status, 429)
+    assert.equal((await change('2')).status, 400)
   })
 })
 
