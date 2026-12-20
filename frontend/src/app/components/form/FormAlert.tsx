@@ -7,7 +7,7 @@ const tones = {
 
 export default function FormAlert({ tone, children }: { tone: keyof typeof tones; children: ReactNode }) {
   return (
-    <p role={tone === 'error' ? 'alert' : 'status'} className={`rounded-xl px-4 py-3 text-sm font-medium ${tones[tone]}`}>
+    <p role={tone === 'error' ? 'alert' : 'status'} className={`enter rounded-xl px-4 py-3 text-sm font-medium ${tones[tone]}`}>
       {children}
     </p>
   )

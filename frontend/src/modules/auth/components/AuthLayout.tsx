@@ -66,10 +66,12 @@ export default function AuthLayout({ title, subtitle, children }: AuthLayoutProp
                   </p>
                 )}
               </div>
-              <h1 className="text-center text-3xl font-bold tracking-tight text-balance text-primary sm:text-4xl">{title}</h1>
-              {subtitle && <p className="mt-3 text-center text-base leading-relaxed text-balance wrap-break-word text-slate-500 sm:text-lg">{subtitle}</p>}
+              <div className="enter">
+                <h1 className="text-center text-3xl font-bold tracking-tight text-balance text-primary sm:text-4xl">{title}</h1>
+                {subtitle && <p className="mt-3 text-center text-base leading-relaxed text-balance wrap-break-word text-slate-500 sm:text-lg">{subtitle}</p>}
+              </div>
               <div className="h-10" />
-              {children}
+              <div className="enter delay-75">{children}</div>
             </div>
 
             <footer className="border-t border-slate-200 pt-6 text-center text-sm text-slate-500">

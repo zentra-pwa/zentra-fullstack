@@ -33,7 +33,7 @@ const COPY = {
   },
 }
 
-const stateClass = 'flex flex-col gap-8 transition-[opacity,scale] duration-200 ease-out starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100'
+const stateClass = 'flex flex-col gap-8'
 const iconProps = { strokeWidth: 1.5, 'aria-hidden': true } as const
 
 const NOTICE_TONES = {

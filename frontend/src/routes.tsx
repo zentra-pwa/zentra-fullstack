@@ -6,8 +6,9 @@ import { HomePage } from './modules/home/HomePage'
 import { LoginPage } from './modules/auth/login/LoginPage'
 import { VerifyCodePage } from './modules/auth/verify-code/VerifyCodePage'
 import { NotFoundPage } from './NotFoundPage'
+import { RouteErrorPage } from './RouteErrorPage'
 
-export const routes: RouteObject[] = [
+const screens: RouteObject[] = [
   { path: '/', element: <RequireSession portal="empleado"><HomePage portal="empleado" /></RequireSession> },
   // Cada login lleva su `key` para no arrastrar lo escrito al pasar de un portal a otro.
   { path: '/login', element: <LoginPage key="empleado" /> },
@@ -22,3 +23,5 @@ export const routes: RouteObject[] = [
   { path: '/reset-password', element: <SetPasswordPage action="reset" /> },
   { path: '*', element: <NotFoundPage /> },
 ]
+
+export const routes: RouteObject[] = screens.map((route) => ({ ...route, errorElement: <RouteErrorPage /> }))
