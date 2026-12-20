@@ -57,6 +57,7 @@ describe('createRrhhAccount', () => {
       new KyselyAccountRepository(it_db.app),
       { send: async () => {} },
       'http://localhost:5173',
+      'integration-only-reset-code-secret-0123456789',
     )
     await assert.rejects(service.resetPassword(result.resetToken, 'a brand new secure password'))
     await service.resetPassword(again.resetToken, 'a brand new secure password')

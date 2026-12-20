@@ -38,6 +38,7 @@ function buildApp(appEnvValue: string | undefined) {
     inviteEmployee: async () => {},
     activateAccount: async () => {},
     requestPasswordReset: async () => {},
+    verifyResetCode: async () => 'T'.repeat(43),
     resetPassword: async () => {},
     changePassword: async () => {},
   }

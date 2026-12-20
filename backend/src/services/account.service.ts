@@ -1,18 +1,24 @@
 import type { AccountRepository, AccountService, AccountTokenRecipient } from '../auth/account.types'
 import { HttpError } from '../errors/http-error'
 import type { EmailSender } from '../email/resend-email'
-import { createActivationEmail, createPasswordChangedEmail, createPasswordResetEmail } from '../email/account-email-content'
+import { createActivationEmail, createPasswordChangedEmail, createPasswordResetCodeEmail } from '../email/account-email-content'
 import { hashAccountToken, isAccountTokenFormatValid, createAccountToken } from '../security/account-tokens'
 import {
   hashPassword,
   isBcryptPasswordLengthValid,
   verifyPassword,
 } from '../security/passwords'
+import { createResetCode, hashResetCode } from '../security/reset-codes'
 
 const TOKEN_UNAVAILABLE = new HttpError(
   400,
   'account_token_unavailable',
   'El enlace no es válido o ya expiró.',
+)
+const INVALID_RESET_CODE = new HttpError(
+  400,
+  'invalid_reset_code',
+  'El código no es válido o ya expiró.',
 )
 const PASSWORD_REQUIREMENTS_NOT_MET = new HttpError(
   400,
@@ -40,6 +46,7 @@ export class DefaultAccountService implements AccountService {
     private readonly repository: AccountRepository,
     private readonly emailSender: EmailSender,
     private readonly frontendOrigin: string,
+    private readonly resetCodeSecret: string,
   ) {}
 
   async inviteEmployee(employeeId: number): Promise<void> {
@@ -79,19 +86,32 @@ export class DefaultAccountService implements AccountService {
   }
 
   async requestPasswordReset(email: string): Promise<void> {
-    const token = createAccountToken()
-    const recipient = await this.repository.issuePasswordResetToken(
-      email,
-      hashAccountToken(token),
-    )
+    const recipient = await this.repository.issuePasswordResetCode(email, (employeeId) => {
+      const code = createResetCode()
+      return { code, hash: hashResetCode(this.resetCodeSecret, employeeId, code) }
+    })
 
     if (!recipient) return
 
-    await this.emailSender.send(createPasswordResetEmail(
+    await this.emailSender.send(createPasswordResetCodeEmail(
       recipient.employeeEmail,
       recipient.employeeName,
-      this.createLink('/reset-password', token),
+      recipient.code,
+      new URL('/forgot-password', this.frontendOrigin).toString(),
     ))
+  }
+
+  async verifyResetCode(email: string, code: string): Promise<string> {
+    const token = createAccountToken()
+    const redeemed = await this.repository.redeemPasswordResetCode(
+      email,
+      (employeeId) => hashResetCode(this.resetCodeSecret, employeeId, code),
+      hashAccountToken(token),
+    )
+
+    if (!redeemed) throw INVALID_RESET_CODE
+
+    return token
   }
 
   async resetPassword(token: string, password: string): Promise<void> {

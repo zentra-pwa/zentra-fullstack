@@ -35,7 +35,7 @@ before(async () => {
   accounts = new KyselyAccountRepository(it_db.app)
   const auth = new KyselyAuthRepository(it_db.app)
   const app = createApp({
-    accountService: new DefaultAccountService(accounts, { send: async ({ to }) => { sentTo.push(to) } }, origin),
+    accountService: new DefaultAccountService(accounts, { send: async ({ to }) => { sentTo.push(to) } }, origin, secret),
     appEnv: 'local',
     authService: new DefaultAuthService(auth, secret),
     authenticate: createAuthenticateMiddleware(auth, secret),

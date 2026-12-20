@@ -20,6 +20,11 @@ export const requestPasswordResetSchema = z.object({
   email: emailSchema,
 })
 
+export const verifyResetCodeSchema = z.object({
+  email: emailSchema,
+  code: z.string().regex(/^\d{6}$/),
+})
+
 export const changePasswordSchema = z.object({
   currentPassword: z.string().min(1).refine(isBcryptPasswordLengthValid),
   newPassword: newPasswordSchema,

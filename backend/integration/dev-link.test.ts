@@ -29,6 +29,7 @@ describe('dev-link', () => {
       new KyselyAccountRepository(it_db.app),
       { send: async () => {} },
       'http://localhost:5173',
+      'integration-only-reset-code-secret-0123456789',
     )
 
     const activation = await createActivationLink(it_db.app)

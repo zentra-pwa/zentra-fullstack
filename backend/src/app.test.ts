@@ -23,6 +23,7 @@ function emptyAccountService(): AccountService {
     inviteEmployee: async () => {},
     activateAccount: async () => {},
     requestPasswordReset: async () => {},
+    verifyResetCode: async () => 'T'.repeat(43),
     resetPassword: async () => {},
     changePassword: async () => {},
   }
@@ -362,6 +363,38 @@ test('password reset request answers without waiting for the email, so timing do
 
     assert.equal(response.status, 202)
     assert.match(body.message, /Si la cuenta existe/)
+  })
+})
+
+test('verify-code returns the reset token without caching it and rejects malformed codes', async () => {
+  const app = createApp({
+    accountService: emptyAccountService(),
+    appEnv: 'local',
+    employeeImportService: emptyEmployeeImportService(),
+    authService: {
+      login: async () => credentials('R'.repeat(43)),
+      refresh: async () => credentials('N'.repeat(43)),
+      logout: async () => {},
+    },
+    authenticate: (_req, _res, next) => next(),
+    checkDatabase: async () => {},
+    frontendOrigin,
+    secureCookies: false,
+    sessionsService: { list: async () => [], revoke: async () => {} },
+  })
+
+  await withServer(app, async (baseUrl) => {
+    const verify = (code: string) => fetch(`${baseUrl}/api/auth/password/verify-code`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'person@example.com', code }),
+    })
+    assert.equal((await verify('12345')).status, 400)
+
+    const response = await verify('123456')
+    assert.equal(response.status, 200)
+    assert.equal(response.headers.get('cache-control'), 'no-store')
+    assert.deepEqual(await response.json(), { token: 'T'.repeat(43) })
   })
 })
 
