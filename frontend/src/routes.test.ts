@@ -5,7 +5,7 @@ import { routes } from './routes'
 const matchedPath = (pathname: string) => matchRoutes(routes, pathname)?.[0].route.path
 
 describe('routes', () => {
-  it.each(['/', '/login', '/activate-account', '/forgot-password', '/reset-password'])('resuelve %s', (pathname) => {
+  it.each(['/', '/login', '/verify-code', '/activate-account', '/forgot-password', '/reset-password'])('resuelve %s', (pathname) => {
     expect(matchedPath(pathname)).toBe(pathname)
   })
 

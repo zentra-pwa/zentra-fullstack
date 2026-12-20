@@ -24,7 +24,7 @@ const COPY = {
     submit: 'Guardar contraseña',
     doneTitle: 'Contraseña actualizada',
     doneSubtitle: 'Cerramos tus sesiones abiertas. Inicia sesión con tu contraseña nueva.',
-    noToken: 'Abre el enlace del correo, o pide uno nuevo si ya lo usaste.',
+    noToken: 'Pide un código nuevo para cambiar tu contraseña.',
   },
 }
 
@@ -100,7 +100,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
             <Unlink className="size-8" {...iconProps} />
           </span>
           <div className="flex flex-col gap-4">
-            {action === 'reset' && <Link to="/forgot-password" className={primaryButtonClass}>Pedir un enlace nuevo</Link>}
+            {action === 'reset' && <Link to="/forgot-password" className={primaryButtonClass}>Pedir un código nuevo</Link>}
             <BackToLogin />
           </div>
         </div>
@@ -139,7 +139,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
           <BackToLogin />
         </div>
         {action === 'reset' && error && (
-          <Link to="/forgot-password" className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un enlace nuevo</Link>
+          <Link to="/forgot-password" className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un código nuevo</Link>
         )}
       </form>
     </AuthLayout>
