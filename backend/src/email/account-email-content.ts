@@ -11,6 +11,8 @@ interface AccountEmailContent {
   description: string
   actionLabel: string
   securityNote: string
+  /** false cuando el enlace es una página normal y no un token de un solo uso. */
+  oneTimeLink?: boolean
 }
 
 function escapeHtml(value: string): string {
@@ -31,6 +33,7 @@ function createAccountEmail({
   description,
   actionLabel,
   securityNote,
+  oneTimeLink = true,
 }: AccountEmailContent): OutgoingEmail {
   const safeName = escapeHtml(name)
   const safeLink = escapeHtml(link)
@@ -47,8 +50,7 @@ function createAccountEmail({
     '',
     `${actionLabel}: ${link}`,
     '',
-    'Este enlace solo puede utilizarse una vez y vence después de un tiempo limitado.',
-    '',
+    ...(oneTimeLink ? ['Este enlace solo puede utilizarse una vez y vence después de un tiempo limitado.', ''] : []),
     securityNote,
     '',
     `¿Necesitas ayuda? Escríbenos a ${SUPPORT_EMAIL}.`,
@@ -103,7 +105,7 @@ function createAccountEmail({
                     <table role="presentation" width="100%" border="0" cellpadding="0" cellspacing="0">
                       <tbody>
                         <tr>
-                          <td style="padding:14px 16px;border-left:3px solid #87cbf8;background-color:#f5f8fa;font-size:13px;line-height:1.6;color:#496b83">${safeSecurityNote} Este enlace es de un solo uso y vence después de un tiempo limitado.</td>
+                          <td style="padding:14px 16px;border-left:3px solid #87cbf8;background-color:#f5f8fa;font-size:13px;line-height:1.6;color:#496b83">${safeSecurityNote}${oneTimeLink ? ' Este enlace es de un solo uso y vence después de un tiempo limitado.' : ''}</td>
                         </tr>
                       </tbody>
                     </table>
@@ -158,5 +160,23 @@ export function createPasswordResetEmail(
     description: 'Recibimos una solicitud para restablecer la contraseña de tu cuenta de Zentra. Usa el botón de abajo para elegir una contraseña nueva.',
     actionLabel: 'Restablecer contraseña',
     securityNote: 'Si no solicitaste este cambio, puedes ignorar este correo. Tu contraseña actual no cambiará.',
+  })
+}
+
+export function createPasswordChangedEmail(
+  to: string,
+  name: string,
+  link: string,
+): OutgoingEmail {
+  return createAccountEmail({
+    to,
+    name,
+    link,
+    subject: 'Tu contraseña de Zentra cambió',
+    title: 'Contraseña actualizada',
+    description: 'La contraseña de tu cuenta de Zentra se acaba de cambiar y se cerraron las sesiones abiertas en otros dispositivos.',
+    actionLabel: 'Restablecer contraseña',
+    securityNote: 'Si no fuiste tú, restablece tu contraseña de inmediato y avisa a soporte.',
+    oneTimeLink: false,
   })
 }

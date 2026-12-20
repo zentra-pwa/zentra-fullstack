@@ -3,6 +3,10 @@ export interface AccountTokenRecipient {
   employeeName: string
 }
 
+export interface PasswordAccount extends AccountTokenRecipient {
+  passwordHash: string
+}
+
 export interface AccountRepository {
   hasUsableActivationToken(tokenHash: string): Promise<boolean>
   issueActivationToken(
@@ -10,13 +14,13 @@ export interface AccountRepository {
     tokenHash: string,
   ): Promise<AccountTokenRecipient | undefined>
   completeActivation(tokenHash: string, passwordHash: string): Promise<boolean>
-  getPasswordHashForUsableResetToken(tokenHash: string): Promise<string | undefined>
+  getPasswordAccountForResetToken(tokenHash: string): Promise<PasswordAccount | undefined>
   issuePasswordResetToken(
     email: string,
     tokenHash: string,
   ): Promise<AccountTokenRecipient | undefined>
   completePasswordReset(tokenHash: string, passwordHash: string): Promise<boolean>
-  getPasswordHash(employeeId: number): Promise<string | undefined>
+  getPasswordAccount(employeeId: number): Promise<PasswordAccount | undefined>
   /** Devuelve false si el hash guardado ya no es `currentPasswordHash`. */
   changePassword(
     employeeId: number,

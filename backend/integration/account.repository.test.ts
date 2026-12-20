@@ -151,14 +151,15 @@ describe('KyselyAccountRepository (PostgreSQL)', () => {
 
       const recipient = await repo.issuePasswordResetToken(employee.email, hash)
       assert.equal(recipient?.employeeEmail, employee.email)
-      assert.equal(
-        await repo.getPasswordHashForUsableResetToken(hash),
-        'integration-only-not-a-real-hash',
-      )
+      assert.deepEqual(await repo.getPasswordAccountForResetToken(hash), {
+        passwordHash: 'integration-only-not-a-real-hash',
+        employeeEmail: employee.email,
+        employeeName: 'Integration Test',
+      })
 
       assert.equal(await repo.completePasswordReset(hash, 'reset-password-hash'), true)
       assert.equal(await repo.completePasswordReset(hash, 'again'), false)
-      assert.equal(await repo.getPasswordHashForUsableResetToken(hash), undefined)
+      assert.equal(await repo.getPasswordAccountForResetToken(hash), undefined)
 
       const user = await it_db.admin
         .selectFrom('usuario')

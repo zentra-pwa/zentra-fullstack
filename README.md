@@ -182,8 +182,8 @@ Endpoints disponibles:
 | `POST` | `/api/auth/invitations/:employeeId` | Requiere Bearer y rol RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
 | `POST` | `/api/auth/activation/confirm` | Recibe `{ "token", "password" }`; activa la cuenta y responde `204`. |
 | `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; solicita el enlace y responde `202` sin revelar si existe la cuenta. |
-| `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas y responde `204`. |
-| `POST` | `/api/auth/password/change` | Requiere Bearer; recibe `{ "currentPassword", "newPassword" }`, revoca las demás sesiones y los enlaces de restablecimiento pendientes, y responde `204`. |
+| `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas, envía un correo de aviso y responde `204`. |
+| `POST` | `/api/auth/password/change` | Requiere Bearer; recibe `{ "currentPassword", "newPassword" }`, revoca las demás sesiones y los enlaces de restablecimiento pendientes, envía un correo de aviso y responde `204`. |
 
 #### Contratos y validación de credenciales
 

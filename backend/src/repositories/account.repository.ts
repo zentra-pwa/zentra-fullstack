@@ -1,9 +1,19 @@
 import { sql, type Kysely } from 'kysely'
-import type { AccountRepository, AccountTokenRecipient } from '../auth/account.types'
+import type { AccountRepository, AccountTokenRecipient, PasswordAccount } from '../auth/account.types'
 import type { DB } from '../db-types'
 
 function employeeName(firstName: string, lastName: string): string {
   return `${firstName} ${lastName}`.trim()
+}
+
+function toPasswordAccount(
+  row: { passwordHash: string; nombres: string; apellidos: string; correo: string },
+): PasswordAccount {
+  return {
+    passwordHash: row.passwordHash,
+    employeeEmail: row.correo,
+    employeeName: employeeName(row.nombres, row.apellidos),
+  }
 }
 
 export class KyselyAccountRepository implements AccountRepository {
@@ -185,12 +195,12 @@ export class KyselyAccountRepository implements AccountRepository {
     })
   }
 
-  async getPasswordHashForUsableResetToken(tokenHash: string): Promise<string | undefined> {
+  async getPasswordAccountForResetToken(tokenHash: string): Promise<PasswordAccount | undefined> {
     const token = await this.db
       .selectFrom('token_cuenta as t')
       .innerJoin('usuario as u', 'u.empleado_id', 't.empleado_id')
       .innerJoin('empleado as e', 'e.id', 't.empleado_id')
-      .select('u.password_hash as passwordHash')
+      .select(['u.password_hash as passwordHash', 'e.nombres', 'e.apellidos', 'e.correo'])
       .where('t.token_hash', '=', tokenHash)
       .where('t.proposito', '=', 'restablecimiento')
       .where('t.usado_en', 'is', null)
@@ -199,7 +209,7 @@ export class KyselyAccountRepository implements AccountRepository {
       .where('e.estado', '=', 'activo')
       .executeTakeFirst()
 
-    return token?.passwordHash
+    return token && toPasswordAccount(token)
   }
 
   async completePasswordReset(tokenHash: string, passwordHash: string): Promise<boolean> {
@@ -249,17 +259,17 @@ export class KyselyAccountRepository implements AccountRepository {
     })
   }
 
-  async getPasswordHash(employeeId: number): Promise<string | undefined> {
+  async getPasswordAccount(employeeId: number): Promise<PasswordAccount | undefined> {
     const account = await this.db
       .selectFrom('usuario as u')
       .innerJoin('empleado as e', 'e.id', 'u.empleado_id')
-      .select('u.password_hash as passwordHash')
+      .select(['u.password_hash as passwordHash', 'e.nombres', 'e.apellidos', 'e.correo'])
       .where('u.empleado_id', '=', employeeId)
       .where('u.activado_en', 'is not', null)
       .where('e.estado', '=', 'activo')
       .executeTakeFirst()
 
-    return account?.passwordHash
+    return account && toPasswordAccount(account)
   }
 
   async changePassword(

@@ -28,13 +28,14 @@ let it_db: IntegrationDb
 let server: Server
 let baseUrl: string
 let accounts: KyselyAccountRepository
+const sentTo: string[] = []
 
 before(async () => {
   it_db = await connectIntegrationDb()
   accounts = new KyselyAccountRepository(it_db.app)
   const auth = new KyselyAuthRepository(it_db.app)
   const app = createApp({
-    accountService: new DefaultAccountService(accounts, { send: async () => {} }, origin),
+    accountService: new DefaultAccountService(accounts, { send: async ({ to }) => { sentTo.push(to) } }, origin),
     appEnv: 'local',
     authService: new DefaultAuthService(auth, secret),
     authenticate: createAuthenticateMiddleware(auth, secret),
@@ -130,6 +131,7 @@ describe('POST /api/auth/password/change (HTTP + PostgreSQL)', () => {
     await accounts.issuePasswordResetToken(employee.email, resetHash)
 
     assert.equal((await change(mine.bearer, OLD, NEW)).status, 204)
+    assert.equal(sentTo.filter((to) => to === employee.email).length, 1)
 
     assert.equal((await post('/login', { email: employee.email, password: OLD })).status, 401)
     await login(employee.email, NEW)
@@ -137,7 +139,7 @@ describe('POST /api/auth/password/change (HTTP + PostgreSQL)', () => {
     assert.equal((await post('/refresh', {}, { cookie: mine.cookie })).status, 200)
     assert.equal(await sessionsStatus(other.bearer), 401)
     assert.equal((await post('/refresh', {}, { cookie: other.cookie })).status, 401)
-    assert.equal(await accounts.getPasswordHashForUsableResetToken(resetHash), undefined)
+    assert.equal(await accounts.getPasswordAccountForResetToken(resetHash), undefined)
   })
 
   it('does not change anything for an employee deactivated after logging in', async () => {
@@ -150,7 +152,7 @@ describe('POST /api/auth/password/change (HTTP + PostgreSQL)', () => {
       .execute()
 
     assert.notEqual((await change(mine.bearer, OLD, NEW)).status, 204)
-    assert.equal(await accounts.getPasswordHash(employee.id), undefined)
+    assert.equal(await accounts.getPasswordAccount(employee.id), undefined)
   })
 
   it('does not overwrite a password that changed in the meantime', async () => {
