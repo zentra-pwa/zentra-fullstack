@@ -20,12 +20,14 @@ La tabla de rutas vive en `src/routes.tsx`; `src/main.tsx` crea el router con `c
 | Ruta | Pantalla |
 |---|---|
 | `/` | Inicio (`App.tsx`, pantalla provisional) |
+| `/login` | Inicio de sesión |
 | `/activate-account` | Activar la cuenta con el token del correo de invitación |
-| `/forgot-password` | Pedir el enlace de restablecimiento |
-| `/reset-password` | Elegir una contraseña nueva con el token del correo |
+| `/forgot-password` | Pedir el código para restablecer la contraseña |
+| `/verify-code` | Escribir el código de 6 dígitos recibido por correo |
+| `/reset-password` | Elegir una contraseña nueva con el token que entrega la verificación del código |
 | `*` | Página «no encontrada» (`NotFoundPage.tsx`) |
 
-Las pantallas de cuenta leen el token de `?token=` y lo quitan de la URL sin dejarlo en el historial. Para añadir una ruta, agrégala a `routes.tsx` y cubre su caso en `routes.test.ts`. Las rutas protegidas por rol (RR. HH., supervisor, empleado) llegarán con el login.
+`/activate-account` y `/reset-password` leen el token de `?token=` y lo quitan de la URL sin dejarlo en el historial. Para añadir una ruta, agrégala a `routes.tsx` y cubre su caso en `routes.test.ts`. Las rutas protegidas por rol (RR. HH., supervisor, empleado) llegarán con el manejo de la sesión.
 
 ## Despliegue
 
@@ -41,6 +43,7 @@ La segunda hace que recargar una ruta como `/forgot-password` sirva la aplicaci�
 ## Estructura
 
 - `src/routes.tsx`, `src/main.tsx`: rutas y arranque.
-- `src/AccountActionPage.tsx`: las tres pantallas de cuenta.
-- `src/app/components/`: componentes reutilizables (botones).
+- `src/modules/auth/`: pantallas de cuenta, una carpeta por pantalla (`login/`, `forgot-password/`, `verify-code/`, `set-password/`) con sus llamadas a la API y pruebas; lo que comparten va en `components/`.
+- `src/app/components/`: componentes reutilizables entre módulos (marca, botones, formularios).
+- `src/api/`: manejo común de errores de la API.
 - `src/themes/`: tema de Tailwind.
