@@ -14,6 +14,7 @@ import PasswordField from '../../../app/components/form/PasswordField'
 
 const COPY = {
   activate: {
+    section: 'Activar cuenta',
     title: 'Activa tu cuenta',
     subtitle: 'Crea tu contraseña para empezar a usar Zentra.',
     submit: 'Activar cuenta',
@@ -23,6 +24,7 @@ const COPY = {
     noToken: 'Abre el enlace del correo de invitación. Si ya no funciona, pide a RR. HH. que te envíe otro.',
   },
   reset: {
+    section: 'Recuperar contraseña',
     title: 'Nueva contraseña',
     subtitle: 'Elige una que no hayas usado en esta cuenta.',
     submit: 'Guardar contraseña',
@@ -112,7 +114,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
 
   if (isDone) {
     return (
-      <AuthLayout key="done" title={copy.doneTitle}>
+      <AuthLayout key="done" section={copy.section} title={copy.doneTitle}>
         <div role="status" className={stateClass}>
           <div className="flex flex-col gap-4">
             <Notice tone="success" icon={<CircleCheck className="size-6" {...iconProps} />} title={copy.doneHeading}>
@@ -132,7 +134,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
 
   if (!token) {
     return (
-      <AuthLayout title="Enlace no disponible" subtitle={copy.noToken}>
+      <AuthLayout section={copy.section} title="Enlace no disponible" subtitle={copy.noToken}>
         <div className={stateClass}>
           <span className="flex size-16 items-center justify-center self-center rounded-2xl bg-error-container text-on-error-container">
             <Unlink className="size-8" {...iconProps} />
@@ -147,7 +149,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
   }
 
   return (
-    <AuthLayout title={copy.title} subtitle={copy.subtitle}>
+    <AuthLayout section={copy.section} title={copy.title} subtitle={copy.subtitle}>
       <form onSubmit={submit} className="flex flex-col gap-7">
         <PasswordField
           label="Contraseña nueva"

@@ -34,7 +34,7 @@ export function ForgotPasswordPage() {
   }
 
   return (
-    <AuthLayout title="Recupera tu acceso" subtitle="Escribe tu correo y te enviaremos un código para crear una contraseña nueva.">
+    <AuthLayout section="Recuperar contraseña" title="Recupera tu acceso" subtitle="Escribe tu correo y te enviaremos un código para crear una contraseña nueva.">
       <form onSubmit={submit} className="flex flex-col gap-7">
         <TextField
           label="Correo corporativo"
