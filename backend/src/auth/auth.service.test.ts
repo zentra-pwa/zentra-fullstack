@@ -139,38 +139,23 @@ test('invalid credentials use the same error and increment the account failure c
   assert.equal(repository.failedAttempts, 1)
 })
 
-test('inactive employees cannot obtain a session', async () => {
+test('inactive, pending and locked accounts cannot obtain a session, even with the right password', async () => {
   const passwordHash = await bcrypt.hash('correct password', 4)
-  const repository = new FakeAuthRepository()
-  repository.account = { ...activeAccount(passwordHash), employeeState: 'inactivo' }
-  const service = new DefaultAuthService(repository, secret, () => now)
+  const cases: [string, Partial<LoginAccount>][] = [
+    ['inactive employee', { employeeState: 'inactivo' }],
+    ['pending activation', { activatedAt: null }],
+    ['inside the lockout window', { blockedUntil: new Date(now.getTime() + 60_000) }],
+  ]
 
-  await assert.rejects(service.login('employee@example.com', 'correct password'))
-  assert.equal(repository.createdEmployeeId, undefined)
-})
+  for (const [label, overrides] of cases) {
+    const repository = new FakeAuthRepository()
+    repository.account = { ...activeAccount(passwordHash), ...overrides }
+    const service = new DefaultAuthService(repository, secret, () => now)
 
-test('accounts pending activation cannot obtain a session', async () => {
-  const passwordHash = await bcrypt.hash('correct password', 4)
-  const repository = new FakeAuthRepository()
-  repository.account = { ...activeAccount(passwordHash), activatedAt: null }
-  const service = new DefaultAuthService(repository, secret, () => now)
-
-  await assert.rejects(service.login('employee@example.com', 'correct password'))
-  assert.equal(repository.createdEmployeeId, undefined)
-})
-
-test('accounts still inside their lockout window cannot obtain a session', async () => {
-  const passwordHash = await bcrypt.hash('correct password', 4)
-  const repository = new FakeAuthRepository()
-  repository.account = {
-    ...activeAccount(passwordHash),
-    blockedUntil: new Date(now.getTime() + 60_000),
+    await assert.rejects(service.login('employee@example.com', 'correct password'), label)
+    assert.equal(repository.createdEmployeeId, undefined, label)
+    assert.equal(repository.failedAttempts, 0, label)
   }
-  const service = new DefaultAuthService(repository, secret, () => now)
-
-  await assert.rejects(service.login('employee@example.com', 'correct password'))
-  assert.equal(repository.createdEmployeeId, undefined)
-  assert.equal(repository.failedAttempts, 0)
 })
 
 test('refresh returns the exact new opaque token whose hash is persisted', async () => {

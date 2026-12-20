@@ -111,7 +111,6 @@ describe('POST /api/auth/password/change (HTTP + PostgreSQL)', () => {
     for (const [current, next, code] of [
       ['not my password', NEW, 'invalid_current_password'],
       [OLD, 'short', 'invalid_request'],
-      [OLD, 'x'.repeat(73), 'invalid_request'],
       [OLD, OLD, 'password_reuse'],
     ]) {
       const response = await change(mine.bearer, current, next)

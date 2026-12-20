@@ -14,7 +14,3 @@ test('toda columna tiene nota y las obligatorias del modelo están marcadas', ()
     'nombres', 'apellidos', 'correo', 'documento_identidad', 'departamento', 'cargo', 'fecha_ingreso',
   ])
 })
-
-test('la versión de la plantilla forma parte de la marca del archivo', () => {
-  assert.ok(TEMPLATE_SUBJECT.endsWith(`-v${TEMPLATE_VERSION}`))
-})

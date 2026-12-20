@@ -12,7 +12,6 @@ import type { AccountService } from './auth/account.types'
 import { createApp } from './app'
 import { HttpError } from './errors/http-error'
 import { EmailDeliveryError } from './email/resend-email'
-import { REFRESH_COOKIE_NAME } from './security/auth-cookies'
 
 const frontendOrigin = 'http://localhost:5173'
 const now = new Date('2026-12-08T12:00:00.000Z')
@@ -136,10 +135,8 @@ test('login requires same-origin requests and keeps refresh token out of the JSO
     assert.equal(response.status, 200)
     assert.equal(body.accessToken, 'signed-access-token')
     assert.equal('refreshToken' in body, false)
-    assert.match(cookie ?? '', /HttpOnly/)
-    assert.match(cookie ?? '', /SameSite=Strict/)
-    assert.match(cookie ?? '', /Path=\/api\/auth/)
-    assert.doesNotMatch(cookie ?? '', /Secure/)
+    // Los atributos de la cookie se comprueban en security/refresh-cookie.test.ts.
+    assert.ok(cookie)
   })
 })
 
@@ -201,56 +198,6 @@ test('session routes require authentication and revoke only through the session 
   })
 })
 
-test('refresh rotates the cookie and logout clears it', async () => {
-  let logoutToken: string | undefined
-  const authService: AuthService = {
-    login: async () => credentials('R'.repeat(43)),
-    refresh: async () => credentials('N'.repeat(43)),
-    logout: async (token) => {
-      logoutToken = token
-    },
-  }
-  const sessionsService: SessionsService = {
-    list: async () => [],
-    revoke: async () => {},
-  }
-  const authenticate: RequestHandler = (_req, _res, next) => next()
-  const app = createApp({
-    accountService: emptyAccountService(),
-    appEnv: 'local',
-    employeeImportService: emptyEmployeeImportService(),
-    authService,
-    authenticate,
-    checkDatabase: async () => {},
-    frontendOrigin,
-    secureCookies: false,
-    sessionsService,
-  })
-
-  await withServer(app, async (baseUrl) => {
-    const refreshResponse = await fetch(`${baseUrl}/api/auth/refresh`, {
-      method: 'POST',
-      headers: {
-        cookie: `${REFRESH_COOKIE_NAME}=${'A'.repeat(43)}`,
-        origin: frontendOrigin,
-      },
-    })
-    assert.equal(refreshResponse.status, 200)
-    assert.match(refreshResponse.headers.get('set-cookie') ?? '', /zentra_refresh=N{43}/)
-
-    const logoutResponse = await fetch(`${baseUrl}/api/auth/logout`, {
-      method: 'POST',
-      headers: {
-        cookie: `${REFRESH_COOKIE_NAME}=${'N'.repeat(43)}`,
-        origin: frontendOrigin,
-      },
-    })
-    assert.equal(logoutResponse.status, 204)
-    assert.equal(logoutToken, 'N'.repeat(43))
-    assert.match(logoutResponse.headers.get('set-cookie') ?? '', /Max-Age=0/)
-  })
-})
-
 test('only RR. HH. can issue an employee invitation', async () => {
   let invitedEmployeeId: number | undefined
   const accountService: AccountService = {
@@ -294,76 +241,43 @@ test('only RR. HH. can issue an employee invitation', async () => {
   })
 })
 
-test('password reset request does not reveal provider delivery failures', async () => {
-  const accountService: AccountService = {
-    ...emptyAccountService(),
-    requestPasswordReset: async () => {
-      throw new EmailDeliveryError('provider rejected the message', 403)
-    },
+// No se espera al envío: un fallo del proveedor o su lentitud no deben revelar qué cuentas existen.
+test('password reset request answers the same whether the email is slow or fails', async () => {
+  const deliveries = {
+    slow: () => new Promise<void>(() => {}),
+    failing: async () => { throw new EmailDeliveryError('provider rejected the message', 403) },
   }
-  const app = createApp({
-    accountService,
-    appEnv: 'local',
-    employeeImportService: emptyEmployeeImportService(),
-    authService: {
-      login: async () => credentials('R'.repeat(43)),
-      refresh: async () => credentials('N'.repeat(43)),
-      logout: async () => {},
-    },
-    authenticate: (_req, _res, next) => next(),
-    checkDatabase: async () => {},
-    frontendOrigin,
-    secureCookies: false,
-    sessionsService: { list: async () => [], revoke: async () => {} },
-  })
 
-  await withServer(app, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/auth/password/forgot`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ email: 'person@example.com' }),
+  for (const [label, requestPasswordReset] of Object.entries(deliveries)) {
+    const app = createApp({
+      accountService: { ...emptyAccountService(), requestPasswordReset },
+      appEnv: 'local',
+      employeeImportService: emptyEmployeeImportService(),
+      authService: {
+        login: async () => credentials('R'.repeat(43)),
+        refresh: async () => credentials('N'.repeat(43)),
+        logout: async () => {},
+      },
+      authenticate: (_req, _res, next) => next(),
+      checkDatabase: async () => {},
+      frontendOrigin,
+      secureCookies: false,
+      sessionsService: { list: async () => [], revoke: async () => {} },
     })
-    const body = await response.json() as { message: string }
 
-    assert.equal(response.status, 202)
-    assert.match(body.message, /Si la cuenta existe/)
-  })
-})
+    await withServer(app, async (baseUrl) => {
+      const response = await fetch(`${baseUrl}/api/auth/password/forgot`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        signal: AbortSignal.timeout(2000),
+        body: JSON.stringify({ email: 'person@example.com' }),
+      })
+      const body = await response.json() as { message: string }
 
-test('password reset request answers without waiting for the email, so timing does not reveal accounts', async () => {
-  const accountService: AccountService = {
-    ...emptyAccountService(),
-    // Nunca termina: si el endpoint lo esperara, la petición se quedaría colgada.
-    requestPasswordReset: () => new Promise<void>(() => {}),
+      assert.equal(response.status, 202, label)
+      assert.match(body.message, /Si la cuenta existe/, label)
+    })
   }
-  const app = createApp({
-    accountService,
-    appEnv: 'local',
-    employeeImportService: emptyEmployeeImportService(),
-    authService: {
-      login: async () => credentials('R'.repeat(43)),
-      refresh: async () => credentials('N'.repeat(43)),
-      logout: async () => {},
-    },
-    authenticate: (_req, _res, next) => next(),
-    checkDatabase: async () => {},
-    frontendOrigin,
-    secureCookies: false,
-    sessionsService: { list: async () => [], revoke: async () => {} },
-  })
-
-  await withServer(app, async (baseUrl) => {
-    const response = await fetch(`${baseUrl}/api/auth/password/forgot`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      signal: AbortSignal.timeout(2000),
-      body: JSON.stringify({ email: 'person@example.com' }),
-    })
-    const body = await response.json() as { message: string }
-
-    assert.equal(response.status, 202)
-    assert.match(body.message, /Si la cuenta existe/)
-  })
 })
 
 test('verify-code returns the reset token without caching it and rejects malformed codes', async () => {

@@ -19,9 +19,6 @@ test('isCedulaCheckDigitValid reconoce cédulas válidas y detecta dígito verif
   assert.equal(isCedulaCheckDigitValid('40230712537'), true)
   assert.equal(isCedulaCheckDigitValid('00113918204'), false)
   assert.equal(isCedulaCheckDigitValid('00000000001'), false)
-})
-
-test('isCedulaCheckDigitValid rechaza entradas que no son 11 dígitos', () => {
   assert.equal(isCedulaCheckDigitValid('1234'), false)
   assert.equal(isCedulaCheckDigitValid('4023071253A'), false)
 })
