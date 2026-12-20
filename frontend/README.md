@@ -44,6 +44,7 @@ La segunda hace que recargar una ruta como `/forgot-password` sirva la aplicaci�
 
 - `src/routes.tsx`, `src/main.tsx`: rutas y arranque.
 - `src/modules/auth/`: pantallas de cuenta, una carpeta por pantalla (`login/`, `forgot-password/`, `verify-code/`, `set-password/`) con sus llamadas a la API y pruebas; lo que comparten va en `components/`.
+- `src/modules/empleado/` y `src/modules/rrhh/`: lo que solo ve ese rol. Hoy, el diseño de las pantallas de cuenta de su portal (`EmployeeLayout`, `BackofficeLayout`) y su inicio provisional. `supervisor/` se crea con la primera pantalla de Mi equipo. Las pantallas de cuenta son las mismas en los dos portales y siguen en `auth/`.
 - `src/app/components/`: componentes reutilizables entre módulos (marca, botones, formularios).
 - `src/api/`: manejo común de errores de la API.
 - `src/themes/`: tema de Tailwind.

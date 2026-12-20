@@ -5,6 +5,8 @@ import { isPasswordValid, MIN_PASSWORD_LENGTH, passwordChecks } from './password
 import { setPasswordWithToken, type PasswordAction } from './set-password'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'
+import { portalPath } from '../session/access'
+import { usePortal } from '../session/usePortal'
 import { primaryButtonClass } from '../../../app/components/button/button-styles'
 import PrimaryButton from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
@@ -12,6 +14,7 @@ import PasswordField from '../../../app/components/form/PasswordField'
 
 const COPY = {
   activate: {
+    section: 'Activar cuenta',
     title: 'Activa tu cuenta',
     subtitle: 'Crea tu contraseña para empezar a usar Zentra.',
     submit: 'Activar cuenta',
@@ -21,6 +24,7 @@ const COPY = {
     noToken: 'Abre el enlace del correo de invitación. Si ya no funciona, pide a RR. HH. que te envíe otro.',
   },
   reset: {
+    section: 'Recuperar contraseña',
     title: 'Nueva contraseña',
     subtitle: 'Elige una que no hayas usado en esta cuenta.',
     submit: 'Guardar contraseña',
@@ -31,7 +35,7 @@ const COPY = {
   },
 }
 
-const stateClass = 'flex flex-col gap-8 transition-[opacity,scale] duration-200 ease-out starting:scale-95 starting:opacity-0 motion-reduce:starting:scale-100'
+const stateClass = 'flex flex-col gap-8'
 const iconProps = { strokeWidth: 1.5, 'aria-hidden': true } as const
 
 const NOTICE_TONES = {
@@ -76,6 +80,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
   const [isDone, setIsDone] = useState(false)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const portal = usePortal()
   const [token] = useState(() => searchParams.get('token'))
   const copy = COPY[action]
   const checks = passwordChecks(password)
@@ -109,7 +114,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
 
   if (isDone) {
     return (
-      <AuthLayout key="done" title={copy.doneTitle}>
+      <AuthLayout key="done" section={copy.section} title={copy.doneTitle}>
         <div role="status" className={stateClass}>
           <div className="flex flex-col gap-4">
             <Notice tone="success" icon={<CircleCheck className="size-6" {...iconProps} />} title={copy.doneHeading}>
@@ -121,7 +126,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
               </Notice>
             )}
           </div>
-          <Link to="/login" className={primaryButtonClass}>Iniciar sesión</Link>
+          <Link to={portalPath(portal, '/login')} className={primaryButtonClass}>Iniciar sesión</Link>
         </div>
       </AuthLayout>
     )
@@ -129,13 +134,13 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
 
   if (!token) {
     return (
-      <AuthLayout title="Enlace no disponible" subtitle={copy.noToken}>
+      <AuthLayout section={copy.section} title="Enlace no disponible" subtitle={copy.noToken}>
         <div className={stateClass}>
           <span className="flex size-16 items-center justify-center self-center rounded-2xl bg-error-container text-on-error-container">
             <Unlink className="size-8" {...iconProps} />
           </span>
           <div className="flex flex-col gap-4">
-            {action === 'reset' && <Link to="/forgot-password" className={primaryButtonClass}>Pedir un código nuevo</Link>}
+            {action === 'reset' && <Link to={portalPath(portal, '/forgot-password')} className={primaryButtonClass}>Pedir un código nuevo</Link>}
             <BackToLogin />
           </div>
         </div>
@@ -144,7 +149,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
   }
 
   return (
-    <AuthLayout title={copy.title} subtitle={copy.subtitle}>
+    <AuthLayout section={copy.section} title={copy.title} subtitle={copy.subtitle}>
       <form onSubmit={submit} className="flex flex-col gap-7">
         <PasswordField
           label="Contraseña nueva"
@@ -177,7 +182,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
           <BackToLogin />
         </div>
         {action === 'reset' && error && (
-          <Link to="/forgot-password" className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un código nuevo</Link>
+          <Link to={portalPath(portal, '/forgot-password')} className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un código nuevo</Link>
         )}
       </form>
     </AuthLayout>

@@ -6,6 +6,25 @@
   --font-sans: "Stack Sans Text", sans-serif;
 }
 
+/* Entrada sutil de lo que cambia al pasar de pantalla. Se escalona con `delay-*`. */
+@utility enter {
+  transition-property: opacity, translate;
+  transition-duration: 300ms;
+  transition-timing-function: cubic-bezier(0.23, 1, 0.32, 1);
+
+  @starting-style {
+    opacity: 0;
+    translate: 0 0.5rem;
+  }
+
+  /* Con movimiento reducido solo aparece, sin desplazarse. */
+  @media (prefers-reduced-motion: reduce) {
+    @starting-style {
+      translate: none;
+    }
+  }
+}
+
 :root {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
