@@ -182,7 +182,8 @@ Endpoints disponibles:
 | `POST` | `/api/auth/invitations/:employeeId` | Requiere Bearer y rol RR. HH.; invita a un empleado activo existente sin cuenta. Responde `202`. |
 | `POST` | `/api/auth/activation/confirm` | Recibe `{ "token", "password" }`; activa la cuenta y responde `204`. |
 | `POST` | `/api/auth/password/forgot` | Recibe `{ "email" }`; solicita el enlace y responde `202` sin revelar si existe la cuenta. |
-| `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas y responde `204`. |
+| `POST` | `/api/auth/password/reset` | Recibe `{ "token", "password" }`; cambia la contraseña, revoca las sesiones activas, envía un correo de aviso y responde `204`. |
+| `POST` | `/api/auth/password/change` | Requiere Bearer; recibe `{ "currentPassword", "newPassword" }`, revoca las demás sesiones y los enlaces de restablecimiento pendientes, envía un correo de aviso y responde `204`. |
 
 #### Contratos y validación de credenciales
 
@@ -263,6 +264,7 @@ Endpoints disponibles:
   | `POST /auth/login` | 10 / 15 min, y 5 / 15 min por IP + correo | solo intentos fallidos |
   | `POST /auth/password/forgot` | 10 / hora | todas (cada una envía un correo) |
   | `POST /auth/password/reset` y `/auth/activation/confirm` | 10 / 15 min, compartido | solo intentos fallidos |
+  | `POST /auth/password/change` | 5 / 15 min, por usuario (no por IP) | solo intentos fallidos |
 
   Los intentos exitosos no cuentan para que una oficina con una sola IP pública
   no se bloquee a sí misma. Las peticiones rechazadas por la comprobación de

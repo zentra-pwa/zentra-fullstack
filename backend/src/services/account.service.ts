@@ -1,7 +1,7 @@
-import type { AccountRepository, AccountService } from '../auth/account.types'
+import type { AccountRepository, AccountService, AccountTokenRecipient } from '../auth/account.types'
 import { HttpError } from '../errors/http-error'
 import type { EmailSender } from '../email/resend-email'
-import { createActivationEmail, createPasswordResetEmail } from '../email/account-email-content'
+import { createActivationEmail, createPasswordChangedEmail, createPasswordResetEmail } from '../email/account-email-content'
 import { hashAccountToken, isAccountTokenFormatValid, createAccountToken } from '../security/account-tokens'
 import {
   hashPassword,
@@ -23,6 +23,12 @@ const PASSWORD_REUSE_NOT_ALLOWED = new HttpError(
   400,
   'password_reuse',
   'La nueva contraseña debe ser diferente a tu contraseña actual.',
+)
+
+const INVALID_CURRENT_PASSWORD = new HttpError(
+  400,
+  'invalid_current_password',
+  'La contraseña actual no es correcta.',
 )
 
 function isNewPasswordValid(password: string): boolean {
@@ -93,14 +99,53 @@ export class DefaultAccountService implements AccountService {
     if (!isNewPasswordValid(password)) throw PASSWORD_REQUIREMENTS_NOT_MET
 
     const tokenHash = hashAccountToken(token)
-    const currentPasswordHash =
-      await this.repository.getPasswordHashForUsableResetToken(tokenHash)
-    if (!currentPasswordHash) throw TOKEN_UNAVAILABLE
-    if (await verifyPassword(password, currentPasswordHash)) throw PASSWORD_REUSE_NOT_ALLOWED
+    const account = await this.repository.getPasswordAccountForResetToken(tokenHash)
+    if (!account) throw TOKEN_UNAVAILABLE
+    if (await verifyPassword(password, account.passwordHash)) throw PASSWORD_REUSE_NOT_ALLOWED
 
     const reset = await this.repository.completePasswordReset(tokenHash, await hashPassword(password))
 
     if (!reset) throw TOKEN_UNAVAILABLE
+
+    this.notifyPasswordChanged(account)
+  }
+
+  async changePassword(
+    employeeId: number,
+    sessionId: string,
+    currentPassword: string,
+    newPassword: string,
+  ): Promise<void> {
+    if (!isNewPasswordValid(newPassword)) throw PASSWORD_REQUIREMENTS_NOT_MET
+
+    const account = await this.repository.getPasswordAccount(employeeId)
+    if (!account || !await verifyPassword(currentPassword, account.passwordHash)) {
+      throw INVALID_CURRENT_PASSWORD
+    }
+    if (newPassword === currentPassword) throw PASSWORD_REUSE_NOT_ALLOWED
+
+    const changed = await this.repository.changePassword(
+      employeeId,
+      sessionId,
+      account.passwordHash,
+      await hashPassword(newPassword),
+    )
+
+    // Otra petición cambió la contraseña entre la verificación y la escritura.
+    if (!changed) throw INVALID_CURRENT_PASSWORD
+
+    this.notifyPasswordChanged(account)
+  }
+
+  // Sin await: la contraseña ya cambió, un fallo del correo no debe parecer que no.
+  private notifyPasswordChanged({ employeeEmail, employeeName }: AccountTokenRecipient): void {
+    void this.emailSender.send(createPasswordChangedEmail(
+      employeeEmail,
+      employeeName,
+      new URL('/forgot-password', this.frontendOrigin).toString(),
+    )).catch((error: unknown) => {
+      console.error('Password changed email failed:', error instanceof Error ? error.name : 'UnknownError')
+    })
   }
 
   private createLink(path: string, token: string): string {

@@ -37,7 +37,7 @@ const authenticate: RequestHandler = (req, res, next) => {
 }
 
 const app = createApp({
-  accountService: { inviteEmployee: async () => {}, activateAccount: async () => {}, requestPasswordReset: async () => {}, resetPassword: async () => {} },
+  accountService: { inviteEmployee: async () => {}, activateAccount: async () => {}, requestPasswordReset: async () => {}, resetPassword: async () => {}, changePassword: async () => {} },
   appEnv: 'local',
   authService: { login: async () => { throw new Error('x') }, refresh: async () => { throw new Error('x') }, logout: async () => {} },
   authenticate,

@@ -3,6 +3,7 @@ import type { AccountService } from '../auth/account.types'
 import { EmailDeliveryError } from '../email/resend-email'
 import {
   activateAccountSchema,
+  changePasswordSchema,
   invitationParamsSchema,
   requestPasswordResetSchema,
   resetPasswordSchema,
@@ -17,6 +18,7 @@ export function createAccountController(service: AccountService): {
   activate: RequestHandler
   requestPasswordReset: RequestHandler
   resetPassword: RequestHandler
+  changePassword: RequestHandler
 } {
   return {
     invite: async (req, res) => {
@@ -50,6 +52,13 @@ export function createAccountController(service: AccountService): {
     resetPassword: async (req, res) => {
       const input = resetPasswordSchema.parse(req.body)
       await service.resetPassword(input.token, input.password)
+      res.status(204).end()
+    },
+
+    changePassword: async (req, res) => {
+      const input = changePasswordSchema.parse(req.body)
+      const { employeeId, sessionId } = res.locals.authenticatedUser
+      await service.changePassword(employeeId, sessionId, input.currentPassword, input.newPassword)
       res.status(204).end()
     },
   }
