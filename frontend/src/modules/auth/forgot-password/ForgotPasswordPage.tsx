@@ -4,6 +4,8 @@ import { useNavigate } from 'react-router'
 import { requestPasswordReset } from './forgot-password'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'
+import { portalPath } from '../session/access'
+import { usePortal } from '../session/usePortal'
 import PrimaryButton from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
 import TextField from '../../../app/components/form/TextField'
@@ -13,6 +15,7 @@ export function ForgotPasswordPage() {
   const [error, setError] = useState('')
   const [isSubmitting, setIsSubmitting] = useState(false)
   const navigate = useNavigate()
+  const portal = usePortal()
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -27,7 +30,7 @@ export function ForgotPasswordPage() {
       return
     }
 
-    navigate('/verify-code', { state: { email } })
+    navigate(portalPath(portal, '/verify-code'), { state: { email } })
   }
 
   return (

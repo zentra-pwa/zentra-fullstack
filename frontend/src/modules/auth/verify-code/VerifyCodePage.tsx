@@ -4,6 +4,8 @@ import PrimaryButton from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'
+import { portalPath } from '../session/access'
+import { usePortal } from '../session/usePortal'
 import { requestPasswordReset } from '../forgot-password/forgot-password'
 import CodeInput from './CodeInput'
 import { CODE_LENGTH, verifyResetCode } from './verify-code'
@@ -11,6 +13,7 @@ import { CODE_LENGTH, verifyResetCode } from './verify-code'
 export function VerifyCodePage() {
   const email = (useLocation().state as { email?: string } | null)?.email
   const navigate = useNavigate()
+  const portal = usePortal()
   const input = useRef<HTMLInputElement>(null)
   const [code, setCode] = useState('')
   const [error, setError] = useState('')
@@ -19,7 +22,7 @@ export function VerifyCodePage() {
   const [isResending, setIsResending] = useState(false)
 
   // Sin el correo no hay nada que verificar: se vuelve a pedir.
-  if (!email) return <Navigate to="/forgot-password" replace />
+  if (!email) return <Navigate to={portalPath(portal, '/forgot-password')} replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -31,7 +34,7 @@ export function VerifyCodePage() {
 
     if ('token' in result) {
       // replace: al volver atrás no tiene sentido un código ya usado.
-      navigate(`/reset-password?token=${encodeURIComponent(result.token)}`, { replace: true })
+      navigate(`${portalPath(portal, '/reset-password')}?token=${encodeURIComponent(result.token)}`, { replace: true })
       return
     }
 

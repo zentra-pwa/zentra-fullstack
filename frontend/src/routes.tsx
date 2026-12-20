@@ -12,7 +12,10 @@ export const routes: RouteObject[] = [
   // Cada login lleva su `key` para no arrastrar lo escrito al pasar de un portal a otro.
   { path: '/login', element: <LoginPage key="empleado" /> },
   { path: '/backoffice', element: <RequireSession portal="backoffice"><HomePage portal="backoffice" /></RequireSession> },
-  { path: '/backoffice/login', element: <LoginPage key="backoffice" portal="backoffice" /> },
+  { path: '/backoffice/login', element: <LoginPage key="backoffice" /> },
+  { path: '/backoffice/forgot-password', element: <ForgotPasswordPage key="backoffice" /> },
+  { path: '/backoffice/verify-code', element: <VerifyCodePage key="backoffice" /> },
+  { path: '/backoffice/reset-password', element: <SetPasswordPage key="backoffice" action="reset" /> },
   { path: '/activate-account', element: <SetPasswordPage action="activate" /> },
   { path: '/forgot-password', element: <ForgotPasswordPage /> },
   { path: '/verify-code', element: <VerifyCodePage /> },

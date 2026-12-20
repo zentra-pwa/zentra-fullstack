@@ -5,6 +5,8 @@ import { isPasswordValid, MIN_PASSWORD_LENGTH, passwordChecks } from './password
 import { setPasswordWithToken, type PasswordAction } from './set-password'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'
+import { portalPath } from '../session/access'
+import { usePortal } from '../session/usePortal'
 import { primaryButtonClass } from '../../../app/components/button/button-styles'
 import PrimaryButton from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
@@ -76,6 +78,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
   const [isDone, setIsDone] = useState(false)
   const [searchParams] = useSearchParams()
   const navigate = useNavigate()
+  const portal = usePortal()
   const [token] = useState(() => searchParams.get('token'))
   const copy = COPY[action]
   const checks = passwordChecks(password)
@@ -121,7 +124,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
               </Notice>
             )}
           </div>
-          <Link to="/login" className={primaryButtonClass}>Iniciar sesión</Link>
+          <Link to={portalPath(portal, '/login')} className={primaryButtonClass}>Iniciar sesión</Link>
         </div>
       </AuthLayout>
     )
@@ -135,7 +138,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
             <Unlink className="size-8" {...iconProps} />
           </span>
           <div className="flex flex-col gap-4">
-            {action === 'reset' && <Link to="/forgot-password" className={primaryButtonClass}>Pedir un código nuevo</Link>}
+            {action === 'reset' && <Link to={portalPath(portal, '/forgot-password')} className={primaryButtonClass}>Pedir un código nuevo</Link>}
             <BackToLogin />
           </div>
         </div>
@@ -177,7 +180,7 @@ export function SetPasswordPage({ action }: { action: PasswordAction }) {
           <BackToLogin />
         </div>
         {action === 'reset' && error && (
-          <Link to="/forgot-password" className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un código nuevo</Link>
+          <Link to={portalPath(portal, '/forgot-password')} className="self-center py-2 text-base font-semibold text-tertiary hover:underline">Pedir un código nuevo</Link>
         )}
       </form>
     </AuthLayout>
