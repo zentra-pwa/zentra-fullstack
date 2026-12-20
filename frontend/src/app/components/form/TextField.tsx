@@ -22,7 +22,7 @@ export default function TextField({ label, icon, labelAction, trailing, ...props
         {icon}
         <input
           id={id}
-          className="h-full min-w-0 flex-1 bg-transparent text-base text-on-surface outline-none placeholder:text-slate-400 autofill:shadow-[inset_0_0_0_100px_white] autofill:[-webkit-text-fill-color:var(--color-on-surface)]"
+          className="h-full min-w-0 flex-1 [&::-ms-reveal]:hidden bg-transparent text-base text-on-surface outline-none placeholder:text-slate-400 autofill:shadow-[inset_0_0_0_100px_white] autofill:[-webkit-text-fill-color:var(--color-on-surface)]"
           {...props}
         />
         {trailing}
