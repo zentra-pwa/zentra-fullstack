@@ -22,6 +22,7 @@ export const MobileNavigationHeader = ({ children, actions }: MobileNavigationHe
                     <img src="/imagotipo-header.svg" alt="Zentra" className="h-8" />
                 </a>
 
+                
                 <div className="flex items-center gap-1">
                     {actions}
 
@@ -32,7 +33,7 @@ export const MobileNavigationHeader = ({ children, actions }: MobileNavigationHe
                         <Menu02 className="size-6 transition duration-200 ease-in-out group-aria-expanded:opacity-0" />
                         <CloseIcon className="absolute size-6 opacity-0 transition duration-200 ease-in-out group-aria-expanded:opacity-100" />
                     </AriaButton>
-                </div>
+                </div>*
             </header>
 
             <AriaModalOverlay

@@ -138,7 +138,7 @@ export const HeaderNavigationBase = ({
                                 icon={Settings01}
                                 
                             >
-                                Settings
+                                Ajustes
                             </NavItemBase>
                            
                         </div>
@@ -180,7 +180,7 @@ export const HeaderNavigationBase = ({
                         </div>
                     </div>
                 </section>
-
+                
                 {showSecondaryNav && (
                     <section className={cx("flex w-full items-center justify-center bg-primary", !hideBorder && "border-b border-secondary")}>
                         {secondaryType === "tabs" ? (
