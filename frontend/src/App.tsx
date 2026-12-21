@@ -42,8 +42,6 @@ function App() {
           }
           icon={{cuadrito: ClockFastForward, subtitulo: LogIn01, boton: ArrowRight}}
           boton="Registrar entrada"
-          onBotonClick={() => console.log('Registrar entrada')}
-          onSecundarioClick={() => console.log('Ver regla de turno')}
         />
       </div>
 
@@ -51,16 +49,9 @@ function App() {
         <JornadaCard
           etiqueta="vacaciones disponibles  "
           titulo="dias"
-          subtitulo={
-            <>
-              Entrada:{' '}
-              <strong className="font-semibold text-slate-700 tracking-wider">
-                ----
-              </strong>
-            </>
-          }
+          subtitulo="Periodo 2024"
           icon={{cuadrito: Umbrella03}}
-      
+    
         />
       </div>
           
