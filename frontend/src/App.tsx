@@ -1,9 +1,9 @@
 import { useState } from 'react'
 import { AccountActionPage } from './AccountActionPage'
-import PrimaryButton from './app/components/button/PrimaryButton'
+import {PrimaryButton} from './app/components/button/PrimaryButton'
 import CancelButton from './app/components/button/cancel-button'
 import  {HeaderNavigationSimpleDemo}  from './app/components/header/header-employee'
-import { Bell01 } from "@untitledui/icons";
+import { ClockFastForward, LogIn01, ArrowRight } from "@untitledui/icons";
 import { JornadaCard } from './app/components/cards/cards'
 
 
@@ -24,7 +24,7 @@ function App() {
     <>
       <div>
         <HeaderNavigationSimpleDemo />
-        
+        <PrimaryButton titulo="Registrar entrada" />
        
       </div>
       <div>
@@ -39,9 +39,8 @@ function App() {
               </strong>
             </>
           }
-          icon={Bell01}
+          icon={{cuadrito: ClockFastForward, subtitulo: LogIn01, boton: ArrowRight}}
           boton="Registrar entrada"
-          botonSecundario="Ver regla de turno"
           onBotonClick={() => console.log('Registrar entrada')}
           onSecundarioClick={() => console.log('Ver regla de turno')}
         />
