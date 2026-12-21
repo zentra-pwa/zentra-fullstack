@@ -8,7 +8,7 @@ import BackToLogin from '../components/BackToLogin'
 import { portalPath } from '../session/access'
 import { usePortal } from '../session/usePortal'
 import { primaryButtonClass } from '../../../app/components/button/button-styles'
-import PrimaryButton from '../../../app/components/button/PrimaryButton'
+import { PrimaryButton } from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
 import PasswordField from '../../../app/components/form/PasswordField'
 

@@ -1,15 +1,17 @@
-import { type FC, type ButtonHTMLAttributes } from 'react';
+import { type FC, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
 type IconType = FC<{ className?: string }>; 
 
 export interface PrimaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
-    titulo: string;
+    titulo?: string;
+    children?: ReactNode;
     icon?: IconType;
     onBotonClick?: () => void;
 }
 
 export function PrimaryButton({
     titulo,
+    children,
     icon: Icon,
     onBotonClick,
     className = '',
@@ -24,7 +26,7 @@ export function PrimaryButton({
         {...props}
         onClick={onBotonClick}
         >
-            {titulo}
+            {children ?? titulo}
             {Icon && <Icon className="w-4 h-4" />}
 
         </button>

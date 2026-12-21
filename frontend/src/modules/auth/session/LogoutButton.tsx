@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import PrimaryButton from '../../../app/components/button/PrimaryButton'
+import { PrimaryButton } from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
 import { logout } from './session'
 

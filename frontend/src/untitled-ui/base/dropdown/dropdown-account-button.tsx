@@ -1,14 +1,8 @@
-import { useState } from "react";
-import { ChevronDown, HelpCircle, LogOut01, Moon01, Plus, Settings01, User01, UserCircle } from "@untitledui/icons";
-import type { Selection } from "react-aria-components";
-import { SubmenuTrigger } from "react-aria-components";
+import { LogOut01, Settings01, User01, UserCircle } from "@untitledui/icons";
 import { Button } from "@/untitled-ui/base/buttons/button";
 import { Dropdown } from "@/untitled-ui/base/dropdown/dropdown";
 
 export const DropdownAccountButton = () => {
-    const [selectedAccount, setSelectedAccount] = useState<Selection>(new Set(["olivia"]));
-    const [selectedTheme, setSelectedTheme] = useState<Selection>(new Set(["light-mode"]));
-
     return (
         <Dropdown.Root>
             <Button

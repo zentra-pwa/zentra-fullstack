@@ -5,7 +5,7 @@ import { cx } from "@/utils/cx";
 import type { BadgeColors, BadgeTypeToColorMap, BadgeTypes, FlagTypes, IconComponentType, Sizes } from "./badge-types";
 import { badgeTypes } from "./badge-types";
 
-export const filledColors: Record<BadgeColors, { root: string; addon: string; addonButton: string }> = {
+const filledColors: Record<BadgeColors, { root: string; addon: string; addonButton: string }> = {
     gray: {
         root: "bg-utility-neutral-50 text-utility-neutral-700 ring-utility-neutral-200",
         addon: "text-utility-neutral-500",
