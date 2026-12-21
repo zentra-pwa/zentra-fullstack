@@ -3,7 +3,7 @@ import { AccountActionPage } from './AccountActionPage'
 import {PrimaryButton} from './app/components/button/PrimaryButton'
 import {SecondaryButton} from './app/components/button/cancel-button'
 import  {HeaderNavigationSimpleDemo}  from './app/components/header/header-employee'
-import { ClockFastForward, LogIn01, ArrowRight } from "@untitledui/icons";
+import { ClockFastForward, LogIn01, ArrowRight, Umbrella03 } from "@untitledui/icons";
 import { JornadaCard } from './app/components/cards/cards'
 
 
@@ -44,6 +44,23 @@ function App() {
           boton="Registrar entrada"
           onBotonClick={() => console.log('Registrar entrada')}
           onSecundarioClick={() => console.log('Ver regla de turno')}
+        />
+      </div>
+
+      <div>
+        <JornadaCard
+          etiqueta="vacaciones disponibles  "
+          titulo="dias"
+          subtitulo={
+            <>
+              Entrada:{' '}
+              <strong className="font-semibold text-slate-700 tracking-wider">
+                ----
+              </strong>
+            </>
+          }
+          icon={{cuadrito: Umbrella03}}
+      
         />
       </div>
           

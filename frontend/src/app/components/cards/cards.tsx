@@ -3,6 +3,7 @@ import {PrimaryButton} from "../button/PrimaryButton";
 
 type IcontType = FC<{ className?: string }>;
 
+
 export interface JornadaCardProps {
   titulo: string;
   subtitulo: ReactNode;
@@ -22,9 +23,7 @@ export function JornadaCard({
   titulo,
   subtitulo,
   icon: Icon,
-  boton,
   etiqueta,
-  onBotonClick,
 
 }: JornadaCardProps) {
     const IconCuadrito = Icon?.cuadrito;
@@ -57,16 +56,9 @@ export function JornadaCard({
       <div className="h-px bg-slate-100 my-[18px] mb-4" />
 
       <div className="flex items-center gap-2.5">
-        <button
-          type="button"
-          onClick={onBotonClick}
-          className="flex-1 h-[42px] px-4 rounded-[10px] bg-[#15304b] hover:bg-[#0f233c] active:scale-[0.99] text-white text-[13.5px] font-medium inline-flex items-center justify-center gap-2 transition cursor-pointer border-0"
-        >
+        
+        <PrimaryButton titulo="Registrar entrada" icon = {IconBoton} />
           
-          <span>{boton}</span>
-          {IconBoton && <IconBoton className="w-3 h-3" />}
-        </button>
-
       </div>
     </article>
   );
