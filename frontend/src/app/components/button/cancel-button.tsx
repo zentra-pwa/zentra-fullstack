@@ -1,20 +1,32 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { type FC, type ButtonHTMLAttributes } from 'react';
 
-export default function CancelButton({
-    children,
+type IconType = FC<{ className?: string }>; 
+
+export interface SecondaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+    titulo: string;
+    icon?: IconType;
+    onBotonClick?: () => void;
+}
+
+export function SecondaryButton({
+    titulo,
+    icon: Icon,
+    onBotonClick,
     className = '',
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>){
+}: SecondaryButtonProps)  {
     return(
         <button
-        className={`flex h-12 w-full items-center justify-center gap-3 rounded-md
-        bg-primary-fixed-dim text-base font-semibold text-on-primary-fixed shadow-md
-        cursor-pointer transition-colors hover:bg-secondary-fixed
+        className={`flex h-12 w-full active:scale-[0.99] inline-flex items-center justify-center gap-3 rounded-[10px]
+        bg-primary-fixed-dim text-sm font-medium text-on-primary-fixed shadow-lg
+        cursor-pointer hover:bg-[#9BB8DE] transition
         disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         {...props}
+        onClick={onBotonClick}
         >
-        
-        {children}
+            {titulo}
+            {Icon && <Icon className="w-4 h-4" />}
+
         </button>
 
     );

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { AccountActionPage } from './AccountActionPage'
 import {PrimaryButton} from './app/components/button/PrimaryButton'
-import CancelButton from './app/components/button/cancel-button'
+import {SecondaryButton} from './app/components/button/cancel-button'
 import  {HeaderNavigationSimpleDemo}  from './app/components/header/header-employee'
 import { ClockFastForward, LogIn01, ArrowRight } from "@untitledui/icons";
 import { JornadaCard } from './app/components/cards/cards'
@@ -24,7 +24,8 @@ function App() {
     <>
       <div>
         <HeaderNavigationSimpleDemo />
-        <PrimaryButton titulo="Registrar entrada" />
+        <PrimaryButton titulo="Registrar entrada" icon = {ArrowRight} />
+        <SecondaryButton titulo="Cancelar"/> 
        
       </div>
       <div>
