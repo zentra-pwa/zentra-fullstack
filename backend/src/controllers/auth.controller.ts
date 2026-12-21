@@ -22,7 +22,7 @@ export function createAuthController(
   return {
     login: async (req, res) => {
       const input = loginSchema.parse(req.body)
-      const credentials = await service.login(input.email, input.password)
+      const credentials = await service.login(input.email, input.password, input.portal)
       const cookieMaxAge = (credentials.expiresAt.getTime() - now().getTime()) / 1000
 
       res.append(
@@ -36,6 +36,7 @@ export function createAuthController(
         user: {
           employeeId: credentials.employeeId,
           role: credentials.role,
+          portal: credentials.portal,
         },
       })
     },
@@ -62,6 +63,7 @@ export function createAuthController(
           user: {
             employeeId: credentials.employeeId,
             role: credentials.role,
+          portal: credentials.portal,
           },
         })
       } catch (error) {

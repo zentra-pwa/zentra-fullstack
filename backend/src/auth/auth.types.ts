@@ -1,9 +1,10 @@
-import type { MotivoRevocacionSesion, RolUsuario } from '../db-types'
+import type { MotivoRevocacionSesion, PortalSesion, RolUsuario } from '../db-types'
 
 export interface AuthenticatedUser {
   employeeId: number
   role: RolUsuario
   sessionId: string
+  portal: PortalSesion
 }
 
 export interface LoginAccount {
@@ -20,6 +21,7 @@ export interface SessionCredentials {
   employeeId: number
   role: RolUsuario
   sessionId: string
+  portal: PortalSesion
   refreshToken: string
   expiresAt: Date
 }
@@ -43,7 +45,7 @@ export interface AuthRepository {
   findAccountByEmail(email: string): Promise<LoginAccount | undefined>
   recordFailedAttempt(employeeId: number, now: Date): Promise<void>
   resetFailedAttempts(employeeId: number, now: Date): Promise<void>
-  createSession(employeeId: number, refreshTokenHash: Buffer): Promise<{
+  createSession(employeeId: number, refreshTokenHash: Buffer, portal: PortalSesion): Promise<{
     sessionId: string
     expiresAt: Date
   } | undefined>
@@ -80,7 +82,7 @@ export interface AuthRepository {
 }
 
 export interface AuthService {
-  login(email: string, password: string): Promise<SessionCredentials & { accessToken: string }>
+  login(email: string, password: string, portal: PortalSesion): Promise<SessionCredentials & { accessToken: string }>
   refresh(refreshToken: string): Promise<SessionCredentials & { accessToken: string }>
   logout(refreshToken: string | undefined): Promise<void>
 }

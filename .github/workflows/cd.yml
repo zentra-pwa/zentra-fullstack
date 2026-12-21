@@ -23,6 +23,7 @@ jobs:
     # Passed by name (not "inherit") so ci.yml does not receive the Render hooks.
     secrets:
       MIGRATIONS_DB_URL_PROD: ${{ secrets.MIGRATIONS_DB_URL_PROD }}
+      MIGRATIONS_DB_URL_DEV: ${{ secrets.MIGRATIONS_DB_URL_DEV }}
 
   # Render auto-deploy is Off for dev; the deploy is triggered here, only after
   # the CI passed.

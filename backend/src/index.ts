@@ -10,8 +10,12 @@ import { KyselyAccountRepository } from './repositories/account.repository'
 import { DefaultAccountService } from './services/account.service'
 import { createResendEmailSenderFromEnv } from './email/resend-email'
 import { resolveAppEnv } from './config/app-env'
+import { resolveTrustProxy } from './config/trust-proxy'
+import { KyselyEmployeeImportRepository } from './repositories/employee-import.repository'
+import { DefaultEmployeeImportService } from './services/employee-import.service'
 
 const PORT = process.env.PORT ?? 3000
+const TRUST_PROXY = resolveTrustProxy(process.env.TRUST_PROXY)
 const { appEnv: APP_ENV, secureCookies: SECURE_COOKIES } = resolveAppEnv(process.env.APP_ENV)
 const accessTokenSecret = getAccessTokenSecret()
 const frontendOriginValue = process.env.FRONTEND_ORIGIN
@@ -33,7 +37,9 @@ const accountService = new DefaultAccountService(
   accountRepository,
   createResendEmailSenderFromEnv(),
   frontendOriginValue,
+  accessTokenSecret,
 )
+const employeeImportService = new DefaultEmployeeImportService(new KyselyEmployeeImportRepository(db))
 const authenticate = createAuthenticateMiddleware(authRepository, accessTokenSecret)
 
 const app = createApp({
@@ -41,6 +47,7 @@ const app = createApp({
   appEnv: APP_ENV,
   authService,
   authenticate,
+  employeeImportService,
   checkDatabase: async () => {
     await pool.query('select 1')
   },
@@ -48,6 +55,7 @@ const app = createApp({
   frontendOrigin: frontendOriginValue,
   secureCookies: SECURE_COOKIES,
   sessionsService,
+  trustProxy: TRUST_PROXY,
 })
 
 const server = app.listen(PORT, () => {

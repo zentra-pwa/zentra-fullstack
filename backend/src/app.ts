@@ -1,20 +1,35 @@
 import express, { type ErrorRequestHandler } from 'express'
+import helmet from 'helmet'
+import { MulterError } from 'multer'
 import { ZodError } from 'zod'
 import type { ApiRouterOptions } from './routes'
 import { createApiRouter } from './routes'
 import { HttpError } from './errors/http-error'
 import { EmailDeliveryError } from './email/resend-email'
+import type { TrustProxySetting } from './config/trust-proxy'
 
 export interface AppOptions extends ApiRouterOptions {
   appEnv: string
   checkDatabase(): Promise<void>
   commit?: string
+  /** Proxies de confianza delante del backend; define qué IP ve el rate limiting. */
+  trustProxy?: TrustProxySetting
 }
 
 const errorHandler: ErrorRequestHandler = (error, _req, res, _next) => {
   if (error instanceof HttpError) {
     res.status(error.status).json({
       error: { code: error.code, message: error.message },
+    })
+    return
+  }
+
+  if (error instanceof MulterError) {
+    const tooLarge = error.code === 'LIMIT_FILE_SIZE'
+    res.status(tooLarge ? 413 : 400).json({
+      error: tooLarge
+        ? { code: 'file_too_large', message: 'El archivo supera el tamaño máximo de 1 MB.' }
+        : { code: 'invalid_upload', message: 'Sube un solo archivo .xlsx en el campo «file».' },
     })
     return
   }
@@ -53,6 +68,9 @@ export function createApp(options: AppOptions): express.Express {
   const app = express()
 
   app.disable('x-powered-by')
+  app.set('trust proxy', options.trustProxy ?? false)
+  app.use(helmet())
+
   app.use(express.json({ limit: '16kb' }))
 
   app.get('/api/health', async (_req, res) => {

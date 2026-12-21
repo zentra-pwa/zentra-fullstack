@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import { AccountActionPage } from './AccountActionPage'
 import {PrimaryButton} from './app/components/button/PrimaryButton'
 import {SecondaryButton} from './app/components/button/cancel-button'
 import  {HeaderNavigationSimpleDemo}  from './app/components/header/header-employee'
@@ -10,16 +9,6 @@ import { JornadaCard } from './app/components/cards/cards'
 function App() {
   
   const [count, setCount] = useState(0)
-  const accountActionByPath: Record<string, 'activate' | 'forgot-password' | 'reset-password'> = {
-    '/activate-account': 'activate',
-    '/forgot-password': 'forgot-password',
-    '/reset-password': 'reset-password',
-  }
-
-  const accountAction = accountActionByPath[window.location.pathname]
-
-  if (accountAction) return <AccountActionPage action={accountAction} />
-
   return (
     <>
       <div>

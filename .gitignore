@@ -19,3 +19,9 @@ npm-debug.log*
 .idea/
 .DS_Store
 Thumbs.db
+
+# Grafo de contexto local para agentes de IA (graphify)
+graphify-out/
+
+# Configuración local de Claude Code
+.claude/

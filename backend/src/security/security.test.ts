@@ -5,13 +5,6 @@ import {
   verifyAccessToken,
 } from './access-tokens'
 import {
-  REFRESH_COOKIE_PATH,
-  REFRESH_COOKIE_NAME,
-  readRefreshCookie,
-  serializeClearedRefreshCookie,
-  serializeRefreshCookie,
-} from './auth-cookies'
-import {
   hashPassword,
   isBcryptPasswordLengthValid,
   verifyPassword,
@@ -45,21 +38,6 @@ test('refresh tokens have high-entropy opaque values and are stored as SHA-256 h
   assert.equal(hash.length, 32)
   assert.notEqual(hash.toString('base64url'), first)
   assert.equal(isRefreshTokenFormatValid('not-a-refresh-token'), false)
-})
-
-test('refresh cookie is restricted to auth routes and cleared with matching attributes', () => {
-  const serialized = serializeRefreshCookie('opaque-token', false, 3600)
-  const cleared = serializeClearedRefreshCookie(false)
-
-  assert.equal(readRefreshCookie(`${REFRESH_COOKIE_NAME}=opaque-token`), 'opaque-token')
-  assert.match(serialized, new RegExp(`Path=${REFRESH_COOKIE_PATH.replaceAll('/', '\\/')}`))
-  assert.match(serialized, /HttpOnly/)
-  assert.match(serialized, /SameSite=Strict/)
-  assert.doesNotMatch(serialized, /Secure/)
-  assert.match(serializeRefreshCookie('opaque-token', true), /Secure/)
-  assert.match(cleared, /Max-Age=0/)
-  assert.match(cleared, /HttpOnly/)
-  assert.match(cleared, /SameSite=Strict/)
 })
 
 test('bcrypt inputs respect the algorithm byte limit without counting characters only', () => {

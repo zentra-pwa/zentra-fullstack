@@ -71,6 +71,8 @@ export type Numeric = ColumnType<string, number | string, number | string>;
 
 export type OrigenMarcaje = "en_linea" | "offline";
 
+export type PortalSesion = "backoffice" | "empleado";
+
 export type PropositoToken = "activacion" | "restablecimiento";
 
 export type RolUsuario = "empleado" | "rrhh" | "supervisor";
@@ -608,6 +610,7 @@ export interface Empleado {
   jornada_id: number;
   motivo_baja: MotivoBaja | null;
   nombres: string;
+  remoto: Generated<boolean>;
   telefono: string | null;
   ubicacion_id: number | null;
 }
@@ -827,6 +830,7 @@ export interface Sesion {
   expira_absoluta_en: Generated<Timestamp>;
   id: Generated<string>;
   motivo_revocacion: MotivoRevocacionSesion | null;
+  portal: Generated<PortalSesion>;
   revocada_en: Timestamp | null;
   ultima_actividad_en: Generated<Timestamp>;
 }
@@ -1045,6 +1049,7 @@ export interface TokenCuenta {
   creado_en: Generated<Timestamp>;
   empleado_id: number;
   id: Generated<number>;
+  intentos_fallidos: Generated<number>;
   proposito: PropositoToken;
   token_hash: string;
   usado_en: Timestamp | null;

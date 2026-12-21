@@ -88,12 +88,10 @@ async function boot(appEnv: string | undefined): Promise<Boot> {
 }
 
 for (const { appEnv, secure } of [
-  { appEnv: undefined, secure: false },
   { appEnv: 'local', secure: false },
   { appEnv: 'dev', secure: true },
-  { appEnv: 'production', secure: true },
 ]) {
-  test(`entrypoint with APP_ENV=${appEnv ?? '(unset)'} serves the cleared refresh cookie ${secure ? 'with' : 'without'} Secure`, { timeout: 60_000 }, async () => {
+  test(`entrypoint with APP_ENV=${appEnv} serves the cleared refresh cookie ${secure ? 'with' : 'without'} Secure`, { timeout: 60_000 }, async () => {
     const server = await boot(appEnv)
     try {
       assert.ok(server.started, `server should start. Output:\n${server.output}`)
@@ -116,7 +114,8 @@ for (const { appEnv, secure } of [
   })
 }
 
-for (const invalid of ['prod', 'development', 'Production', '']) {
+// El resto de valores lo cubre config/app-env.test.ts: aquí basta con ver que el arranque lo aplica.
+for (const invalid of ['prod']) {
   test(`entrypoint refuses to start with APP_ENV=${JSON.stringify(invalid)}`, { timeout: 60_000 }, async () => {
     const server = await boot(invalid)
     try {

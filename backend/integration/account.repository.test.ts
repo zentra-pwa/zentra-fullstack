@@ -144,21 +144,22 @@ describe('KyselyAccountRepository (PostgreSQL)', () => {
     it('replaces the password, resets lockout, revokes sessions and consumes the token', async () => {
       const employee = await createEmployee(it_db.admin)
       const auth = new KyselyAuthRepository(it_db.app)
-      const session = await auth.createSession(employee.id, randomTokenHash())
+      const session = await auth.createSession(employee.id, randomTokenHash(), 'empleado')
       assert.ok(session)
       await auth.recordFailedAttempt(employee.id, new Date())
       const hash = tokenHash()
 
       const recipient = await repo.issuePasswordResetToken(employee.email, hash)
       assert.equal(recipient?.employeeEmail, employee.email)
-      assert.equal(
-        await repo.getPasswordHashForUsableResetToken(hash),
-        'integration-only-not-a-real-hash',
-      )
+      assert.deepEqual(await repo.getPasswordAccountForResetToken(hash), {
+        passwordHash: 'integration-only-not-a-real-hash',
+        employeeEmail: employee.email,
+        employeeName: 'Integration Test',
+      })
 
       assert.equal(await repo.completePasswordReset(hash, 'reset-password-hash'), true)
       assert.equal(await repo.completePasswordReset(hash, 'again'), false)
-      assert.equal(await repo.getPasswordHashForUsableResetToken(hash), undefined)
+      assert.equal(await repo.getPasswordAccountForResetToken(hash), undefined)
 
       const user = await it_db.admin
         .selectFrom('usuario')
