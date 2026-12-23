@@ -16,7 +16,6 @@ export default function TextField({ label, icon, labelAction, trailing, ...props
     <div>
       <div className="mb-3 flex items-center justify-between gap-4">
         <label htmlFor={id} className="text-base font-semibold text-slate-700">{label}</label>
-        {labelAction}
       </div>
       <div className="flex h-14 items-center gap-3 rounded-xl border border-slate-300 bg-white px-4 text-slate-400 shadow-xs focus-within:border-tertiary focus-within:ring-2 focus-within:ring-tertiary/30">
         {icon}
@@ -26,7 +25,9 @@ export default function TextField({ label, icon, labelAction, trailing, ...props
           {...props}
         />
         {trailing}
+        
       </div>
+      <div className='mt-3 flex justify-end '>{labelAction}</div>
     </div>
   )
 }
