@@ -1,6 +1,6 @@
 import { useRef, useState, type FormEvent } from 'react'
 import { Navigate, useLocation, useNavigate } from 'react-router'
-import PrimaryButton from '../../../app/components/button/PrimaryButton'
+import { PrimaryButton } from '../../../app/components/button/PrimaryButton'
 import FormAlert from '../../../app/components/form/FormAlert'
 import AuthLayout from '../components/AuthLayout'
 import BackToLogin from '../components/BackToLogin'

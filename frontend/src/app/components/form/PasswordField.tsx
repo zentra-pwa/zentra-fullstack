@@ -1,10 +1,8 @@
-import { Eye, EyeOff } from 'lucide-react'
 import { useState } from 'react'
 import TextField, { type TextFieldProps } from './TextField'
 
 export default function PasswordField(props: Omit<TextFieldProps, 'type' | 'trailing'>) {
   const [visible, setVisible] = useState(false)
-  const Icon = visible ? EyeOff : Eye
 
   return (
     <TextField
@@ -18,7 +16,7 @@ export default function PasswordField(props: Omit<TextFieldProps, 'type' | 'trai
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >
-          <Icon className="size-5" strokeWidth={1.5} aria-hidden="true" />
+         
         </button>
       }
     />

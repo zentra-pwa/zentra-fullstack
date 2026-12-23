@@ -1,6 +1,6 @@
 @import url('https://fonts.googleapis.com/css2?family=Stack+Sans+Text:wght@200..700&display=swap');
 @import "tailwindcss";
-@import "./themes/theme.css";
+@import "./styles/theme.css";
 
 @theme {
   --font-sans: "Stack Sans Text", sans-serif;

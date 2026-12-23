@@ -1,21 +1,34 @@
-import type { ButtonHTMLAttributes } from 'react';
+import { type FC, type ButtonHTMLAttributes, type ReactNode } from 'react';
 
-export default function PrimaryButton({
+type IconType = FC<{ className?: string }>; 
+
+export interface PrimaryButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+    titulo?: string;
+    children?: ReactNode;
+    icon?: IconType;
+    onBotonClick?: () => void;
+}
+
+export function PrimaryButton({
+    titulo,
     children,
+    icon: Icon,
+    onBotonClick,
     className = '',
     ...props
-}: ButtonHTMLAttributes<HTMLButtonElement>){
+}: PrimaryButtonProps)  {
     return(
         <button
-        className={`flex h-14 w-full items-center justify-center gap-3 rounded-xl
-        bg-primary text-base font-semibold text-on-primary shadow-md
-        cursor-pointer transition-[background-color,scale] duration-150 ease-out hover:bg-primary-container active:scale-[0.98] disabled:active:scale-100
-        focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-tertiary
+        className={`flex h-12 w-full active:scale-[0.99] inline-flex items-center justify-center gap-3 rounded-[10px]
+        bg-primary-container text-sm font-medium text-on-primary-container shadow-lg
+        cursor-pointer hover:bg-[#122B43] transition
         disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
         {...props}
+        onClick={onBotonClick}
         >
-        
-        {children}
+            {children ?? titulo}
+            {Icon && <Icon className="w-4 h-4" />}
+
         </button>
 
     );
