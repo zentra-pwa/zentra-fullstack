@@ -6,7 +6,7 @@ import { loginPath } from '../auth/session/access'
 
 const slogan = (
   <>
-    Menos papeleo, <span className="text-tertiary-container">más control.</span>
+    Menos papeleo, más control.
   </>
 )
 
@@ -17,7 +17,7 @@ const slogan = (
 export default function EmployeeLayout({ title, subtitle, section, children }: AuthLayoutProps) {
   return (
     <div className="flex min-h-svh flex-col bg-background">
-      <header className={`relative isolate overflow-hidden rounded-b-[2rem] bg-primary text-on-primary sm:rounded-b-[2.5rem]
+      <header className={`relative isolate overflow-hidden rounded-b-[2rem] bg-primary-blue text-on-primary sm:rounded-b-[2.5rem]
         ${section ? 'px-5 pt-6 pb-16 sm:px-12 sm:py-7 lg:px-16' : 'px-6 pt-10 pb-12 sm:px-12 sm:py-7 lg:px-16 [@media(max-height:40rem)]:pt-5 [@media(max-height:40rem)]:pb-7'}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
           <div className="absolute -top-32 -left-24 size-96 rounded-full bg-tertiary-container/5 blur-3xl" />
@@ -28,7 +28,7 @@ export default function EmployeeLayout({ title, subtitle, section, children }: A
         {section && (
           <div className="flex items-center gap-3 sm:hidden">
             <Link to={loginPath('empleado')} aria-label="Volver al inicio de sesión" className="-ml-1 flex size-9 items-center justify-center rounded-full">
-              <ChevronLeft className="size-6" strokeWidth={2} aria-hidden="true" />
+              
             </Link>
             <p className="text-lg font-semibold tracking-tight">{section}</p>
           </div>
@@ -36,8 +36,8 @@ export default function EmployeeLayout({ title, subtitle, section, children }: A
 
         {/* Caja del isotipo a la izquierda; la palabra y el eslogan, apilados a su derecha. Si la pantalla es baja (teclado abierto), todo se encoge. */}
         <div className={`items-center gap-4 ${section ? 'hidden sm:flex' : 'flex'}`}>
-          <span className="flex size-20 shrink-0 items-center justify-center rounded-3xl border border-white/15 bg-white/10 sm:size-14 sm:rounded-2xl [@media(max-height:40rem)]:size-14 [@media(max-height:40rem)]:rounded-2xl">
-            <Isotype className="size-10 text-white sm:size-7 [@media(max-height:40rem)]:size-7" />
+          <span className="">
+            <Isotype className="size-10 text-white sm:size-10 [@media(max-height:40rem)]:size-7" />
           </span>
           <div className="flex flex-col gap-1">
             <Wordmark className="self-start h-8 w-auto text-white sm:h-6 [@media(max-height:40rem)]:h-6" />
