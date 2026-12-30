@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import TextField, { type TextFieldProps } from './TextField'
+import { Eye, EyeOff } from '@untitledui/icons'
 
 export default function PasswordField(props: Omit<TextFieldProps, 'type' | 'trailing'>) {
   const [visible, setVisible] = useState(false)
@@ -16,7 +17,7 @@ export default function PasswordField(props: Omit<TextFieldProps, 'type' | 'trai
           aria-pressed={visible}
           onClick={() => setVisible((current) => !current)}
         >
-         
+          {visible ? <EyeOff className="size-5" /> : <Eye className="size-5" />}
         </button>
       }
     />

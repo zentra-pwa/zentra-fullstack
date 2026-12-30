@@ -1,4 +1,4 @@
-import { Lock, Mail } from 'lucide-react'
+import { Lock01, Mail02 } from '@untitledui/icons'
 import { useState, type FormEvent } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router'
 import { login } from './login'
@@ -35,12 +35,12 @@ export function LoginPage() {
   }
 
   return (
-    <AuthLayout title={portal === 'backoffice' ? 'Acceso al Back Office' : 'Inicia sesión'}
-      subtitle="Ingresa a tu cuenta corporativa para continuar.">
-      <form onSubmit={submit} className="flex flex-col gap-7">
+    <AuthLayout title={portal === 'backoffice' ? 'Acceso al Back Office' : '¡Bienvenido/a!'}
+      subtitle="Inicia sesión para gestionar tu jornada">
+      <form onSubmit={submit} className="flex flex-col gap-7 ">
         <TextField
-          label="Correo corporativo"
-          icon={<Mail className="size-5" strokeWidth={1.5} aria-hidden="true" />}
+          label="Correo electrónico"
+          icon={<Mail02 className="size-5" strokeWidth={1.5} aria-hidden="true" />}
           type="email"
           autoComplete="username"
           placeholder="nombre@empresa.com"
@@ -51,16 +51,17 @@ export function LoginPage() {
         />
         <PasswordField
           label="Contraseña"
-          labelAction={
-            <Link to={portalPath(portal, '/forgot-password')} className="text-sm font-medium text-tertiary hover:underline">
-              ¿Olvidaste tu contraseña?
-            </Link>
-          }
-          icon={<Lock className="size-5" strokeWidth={1.5} aria-hidden="true" />}
+          
+          icon={<Lock01 className="size-5" strokeWidth={1.5} aria-hidden="true" />}
           autoComplete="current-password"
           placeholder="••••••••••••"
           required
           value={password}
+          labelAction={
+            <Link to={portalPath(portal, '/forgot-password')} className="text-sm font-medium text-primary hover:underline">
+              ¿Olvidaste tu contraseña?
+            </Link>
+          }
           onChange={(event) => setPassword(event.target.value)}
         />
 
