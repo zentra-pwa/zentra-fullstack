@@ -400,6 +400,7 @@
     --color-bg-primary-blue: var(--color-primary);
     --color-bg-primary-blue-fixed: var(--color-primary-fixed-dim);
     --color-bg-tertiary: var(--color-surface-container);
+    --color-bg-tertiary-blue: var(--color-tertiary);
     --color-bg-brand-primary: var(--color-brand-50);
     --color-bg-error-secondary: var(--color-error-container);
     --color-bg-warning-primary: var(--color-yellow-50);

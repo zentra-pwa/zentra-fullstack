@@ -37,7 +37,7 @@ export function LoginPage() {
   return (
     <AuthLayout title={portal === 'backoffice' ? 'Acceso al Back Office' : '¡Bienvenido/a!'}
       subtitle="Inicia sesión para gestionar tu jornada">
-      <form onSubmit={submit} className="flex flex-col gap-7">
+      <form onSubmit={submit} className="flex flex-col gap-7 ">
         <TextField
           label="Correo electrónico"
           icon={<Mail02 className="size-5" strokeWidth={1.5} aria-hidden="true" />}

@@ -59,7 +59,7 @@ export function VerifyCodePage() {
   }
 
   return (
-    <AuthLayout section="Recuperar contraseña" title="Revisa tu correo" subtitle={`Si la cuenta existe, enviamos un código de ${CODE_LENGTH} dígitos a ${email}.`}>
+    <AuthLayout section="Recuperar contraseña" title="Revisa tu correo" subtitle={`Si la cuenta existe, enviamos un código de ${CODE_LENGTH} dígitos a ${email}`}>
       <form onSubmit={submit} className="flex flex-col gap-7">
         <CodeInput ref={input} label="Código de verificación" value={code} onChange={setCode} />
         {error && <FormAlert tone="error">{error}</FormAlert>}
@@ -70,7 +70,7 @@ export function VerifyCodePage() {
           </PrimaryButton>
           <BackToLogin />
         </div>
-        <p className="text-center text-base text-slate-500">
+        <p className="text-center text-sm text-slate-500">
           ¿No recibiste el código?{' '}
           <button
             type="button"

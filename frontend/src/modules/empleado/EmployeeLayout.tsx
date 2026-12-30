@@ -1,4 +1,3 @@
-import { ChevronLeft } from 'lucide-react'
 import { Link } from 'react-router'
 import { Isotype, Wordmark } from '../../app/components/brand/Logo'
 import { Heading, SupportFooter, type AuthLayoutProps } from '../auth/components/auth-layout-parts'
@@ -20,8 +19,8 @@ export default function EmployeeLayout({ title, subtitle, section, children }: A
       <header className={`relative isolate overflow-hidden rounded-b-[2rem] bg-primary-blue text-on-primary sm:rounded-b-[2.5rem]
         ${section ? 'px-5 pt-6 pb-16 sm:px-12 sm:py-7 lg:px-16' : 'px-6 pt-10 pb-12 sm:px-12 sm:py-7 lg:px-16 [@media(max-height:40rem)]:pt-5 [@media(max-height:40rem)]:pb-7'}`}>
         <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10">
-          <div className="absolute -top-32 -left-24 size-96 rounded-full bg-tertiary-container/5 blur-3xl" />
-          <div className="absolute -right-24 -bottom-32 size-[28rem] rounded-full bg-tertiary-container/5 blur-3xl" />
+          <div className="absolute -top-32 -left-24 size-96 rounded-full bg-[#0C658D]/20   blur-3xl" />
+          <div className="absolute -right-24 -bottom-32 size-[28rem] rounded-full bg-[#0C658D]/20 blur-3xl" />
           <Isotype className="absolute -top-10 -right-12 size-56 text-white/5 sm:-top-16 sm:-right-8 sm:size-72 lg:-right-16" />
         </div>
 
@@ -47,7 +46,7 @@ export default function EmployeeLayout({ title, subtitle, section, children }: A
       </header>
 
       <main className={`flex flex-1 flex-col px-4 pb-6 sm:px-12 ${section ? 'max-sm:relative max-sm:z-10 max-sm:-mt-10' : ''}`}>
-        <div className="mx-auto flex w-full max-w-[460px] flex-1 flex-col">
+        <div className="mx-auto flex w-full max-w-xl flex-1 flex-col">
           <div className="flex flex-1 flex-col justify-center py-6">
             <div className={section ? 'max-sm:rounded-3xl max-sm:border max-sm:border-slate-200 max-sm:bg-white max-sm:p-5 max-sm:shadow-sm' : ''}>
               <Heading title={title} subtitle={subtitle} />

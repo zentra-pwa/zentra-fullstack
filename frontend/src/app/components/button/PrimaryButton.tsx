@@ -19,7 +19,7 @@ export function PrimaryButton({
 }: PrimaryButtonProps)  {
     return(
         <button
-        className={`flex h-12 w-full active:scale-[0.99] inline-flex items-center justify-center gap-3 rounded-[10px]
+        className={`flex h-12 w-full active:scale-[0.99] inline-flex items-center justify-center gap-3 rounded-xl
         bg-primary-container text-sm font-medium text-on-primary-container shadow-lg
         cursor-pointer hover:bg-[#122B43] transition
         disabled:cursor-not-allowed disabled:opacity-50 ${className}`}
